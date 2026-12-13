@@ -1,0 +1,13 @@
+# Nghiệm thu MVP
+
+Chạy sau khi triển khai các task tương ứng. Cần Android SDK với compile SDK của repo, Pixel 9 Emulator và fixture hư cấu. Các ca AI dùng backend thử nghiệm cấu hình provider giả. Trên Windows, sau khi Gradle Wrapper có đủ, chạy `./gradlew.bat :app:testDebugUnitTest :app:connectedDebugAndroidTest` từ gốc dự án. Chạy `python -m pytest backend/tests` sau khi cài phụ thuộc backend của feature.
+
+| Ca | Thao tác | Kết quả mong đợi |
+| --- | --- | --- |
+| A1 · US1 | Trong bộ test nguồn, đưa lần lượt mẫu chi 45.000 ₫, phát lại mẫu đó, mẫu thu 200.000 ₫, một khoản chi khác cùng tiền và nguồn, cùng mẫu số dư và OTP. | Có ba giao dịch với đúng chiều và số tiền. Thông báo phát lại, số dư và OTP không sinh bản ghi. |
+| A2 · US1 | Mở bản build thử nghiệm khi quyền bị tắt. Cấp quyền, kiểm tra listener bằng nguồn ngân hàng đã xác minh trên thiết bị thử nghiệm được phép, rồi thu hồi quyền và quay lại. | Trạng thái quyền thay đổi. Giao dịch mới từ nguồn hỗ trợ chỉ được ghi khi có quyền. Sổ và nhập tay hoạt động trong cả hai trạng thái. Có thể kiểm chứng xử lý qua fixture với từng package khi chưa có thiết bị nguồn thật. |
+| A3 · US2 | Nhập mẫu từ người bán có từ khóa biết trước. Đổi danh mục rồi chạy sự kiện mới có cùng khóa. Thử trả kết quả AI sau khi đã sửa hoặc xóa. | Quy tắc cá nhân thắng từ khóa. Kết quả AI muộn không đổi giao dịch đã sửa và không tái tạo giao dịch đã xóa. |
+| A4 · US2 | Với provider giả, chạy mô tả chưa nhận diện khi AI tắt, đang bật, mất mạng, timeout, kết quả ngoài enum và sau khi tắt trong lúc chờ. Ghi nhận request trên backend thử nghiệm. | Giao dịch xuất hiện trước phản hồi. Chỉ mô tả đã làm sạch được gửi khi đủ điều kiện. Khi phân loại thất bại, giao dịch còn Chưa phân loại. Kết quả đang chờ bị bỏ sau khi tắt AI. |
+| A5 · US3 | Dùng fixture thu 200.000 ₫, chi Ăn uống 45.000 ₫, chi Chưa phân loại 10.000 ₫ cùng một kỳ. Thêm một giao dịch đúng 00:00 ngày đầu kỳ sau. | Kỳ trước có thu 200.000 ₫, chi 55.000 ₫, chênh lệch 145.000 ₫ và đủ hai nhóm chi. Giao dịch đúng 00:00 chỉ có trong kỳ sau. Kỳ rỗng có tổng bằng 0. |
+| A6 · US4 | Tắt quyền và mạng trên emulator. Chạy mẫu thu, chi và lỗi trong cài đặt bản demo, thoát demo rồi đặt lại. | Hai giao dịch hợp lệ xuất hiện trong demo. Sổ thật giữ nguyên. Không có request AI và thao tác đặt lại xóa dữ liệu demo. |
+| A7 · SC-002 | Dùng bản demo/debug và 100 sự kiện hợp lệ có ID riêng, tuần tự ở chế độ máy bay với app đang mở. Đo từ lúc pipeline nhận sự kiện đến khi sổ quan sát thấy giao dịch bằng đồng hồ monotonic. | Có đúng 100 phép đo và 100 bản ghi. P95 theo phương pháp nearest rank không quá 2 giây. Ghi cấu hình emulator và build cùng kết quả. |

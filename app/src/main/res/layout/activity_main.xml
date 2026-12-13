@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/main" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="#F7F6F0">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/course_grid_title" android:textSize="26sp" android:textStyle="bold"
+        android:textColor="#244C3A" android:padding="20dp" />
+    <GridView android:id="@+id/idGRV" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:numColumns="2" android:stretchMode="columnWidth"
+        android:horizontalSpacing="6dp" android:verticalSpacing="6dp" android:padding="12dp"
+        android:clipToPadding="false" />
+</LinearLayout>

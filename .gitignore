@@ -1,0 +1,13 @@
+/.android-avd/
+/.gradle/
+/.gradle-user-home/
+/.idea/
+/.kotlin/
+**/build/
+*.iml
+*.log
+/local.properties
+/.env
+/.env.*
+*.jks
+*.keystore
