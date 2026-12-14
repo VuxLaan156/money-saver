@@ -13,6 +13,7 @@ import com.example.myapplication.expense.domain.model.CategorySource
 import com.example.myapplication.expense.domain.model.ExpenseCategory
 import com.example.myapplication.expense.domain.model.LedgerType
 import com.example.myapplication.expense.domain.model.MerchantMapping
+import com.example.myapplication.expense.domain.model.MonthlyBudget
 import com.example.myapplication.expense.domain.model.ParsedNotification
 import com.example.myapplication.expense.domain.model.Transaction
 import com.example.myapplication.expense.domain.model.TransactionOrigin
@@ -103,6 +104,22 @@ class DemoSimulatorTest {
             items.value = items.value.filterNot { it.ledger == LedgerType.DEMO }
             processed.removeAll { it.first == LedgerType.DEMO }
         }
+
+        override fun observeMonthlyBudgets(ledger: LedgerType, yearMonth: String): Flow<List<MonthlyBudget>> =
+            kotlinx.coroutines.flow.emptyFlow()
+
+        override suspend fun upsertMonthlyBudget(
+            ledger: LedgerType,
+            yearMonth: String,
+            category: ExpenseCategory,
+            limitVnd: Long,
+        ): MonthlyBudget = MonthlyBudget(ledger, yearMonth, category, limitVnd)
+
+        override suspend fun removeMonthlyBudget(
+            ledger: LedgerType,
+            yearMonth: String,
+            category: ExpenseCategory,
+        ): Boolean = false
     }
 
     @Test

@@ -25,6 +25,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.myapplication.expense.domain.model.ExpenseCategory
+import com.example.myapplication.expense.ui.budget.BudgetScreen
+import com.example.myapplication.expense.ui.budget.DashboardBudgetAlertsBanner
 import com.example.myapplication.expense.ui.dashboard.DashboardScreen
 import com.example.myapplication.expense.ui.settings.DemoSimulatorSection
 import com.example.myapplication.expense.ui.settings.SettingsScreen
@@ -57,13 +59,8 @@ private val bottomTabs = listOf(
 
 @Composable
 fun ExpenseNavGraph(
-    budgetScreenContent: @Composable () -> Unit = {
-        Text(
-            text = "Màn hình ngân sách sẽ được tích hợp ở Phần 5 (US5).",
-            modifier = Modifier,
-        )
-    },
-    budgetAlertsBanner: (@Composable () -> Unit)? = null,
+    budgetScreenContent: @Composable () -> Unit = { BudgetScreen() },
+    budgetAlertsBanner: (@Composable () -> Unit)? = { DashboardBudgetAlertsBanner() },
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()

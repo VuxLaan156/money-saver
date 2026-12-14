@@ -31,9 +31,9 @@
 
 ## Pha 5 — US5, ngân sách tháng
 
-- [ ] T018 [US5] Thêm monthly_budgets, migration Room, truy vấn tổng theo tháng và danh mục cùng kiểm thử dữ liệu cũ trong `<expense>/data/local/`. Phụ thuộc T004 và T013. FR-009, SC-006.
-- [ ] T019 [US5] Tạo màn hình đặt, sửa, gỡ hạn mức và hiển thị tiến độ theo tháng trong `<expense>/ui/budget/` và dashboard. Kiểm tra đầu vào và kỳ chưa đặt. FR-009, FR-010.
-- [ ] T020 [US5] Tính mức theo BR-09 đến BR-12 trong `<expense>/domain/usecase/`, nối repository và thông báo Android. Kiểm thử cập nhật đồng thời, thay đổi kỳ, quyền gửi, chống lặp và tách demo. FR-010, SC-006.
+- [X] T018 [US5] Thêm monthly_budgets, migration Room, truy vấn tổng theo tháng và danh mục cùng kiểm thử dữ liệu cũ trong `<expense>/data/local/`. Phụ thuộc T004 và T013. FR-009, SC-006.
+- [X] T019 [US5] Tạo màn hình đặt, sửa, gỡ hạn mức và hiển thị tiến độ theo tháng trong `<expense>/ui/budget/` và dashboard. Kiểm tra đầu vào và kỳ chưa đặt. FR-009, FR-010.
+- [X] T020 [US5] Tính mức theo BR-09 đến BR-12 trong `<expense>/domain/usecase/`, nối repository và thông báo Android. Kiểm thử cập nhật đồng thời, thay đổi kỳ, quyền gửi, chống lặp và tách demo. FR-010, SC-006.
 
 ## Pha 6 — Nghiệm thu
 

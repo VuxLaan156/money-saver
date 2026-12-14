@@ -1,8 +1,10 @@
 package com.example.myapplication.expense.data.local
 
 import com.example.myapplication.expense.data.local.entity.MerchantMappingEntity
+import com.example.myapplication.expense.data.local.entity.MonthlyBudgetEntity
 import com.example.myapplication.expense.data.local.entity.TransactionEntity
 import com.example.myapplication.expense.domain.model.MerchantMapping
+import com.example.myapplication.expense.domain.model.MonthlyBudget
 import com.example.myapplication.expense.domain.model.Transaction
 
 fun TransactionEntity.toDomain(): Transaction = Transaction(
@@ -49,4 +51,20 @@ fun MerchantMapping.toEntity(): MerchantMappingEntity = MerchantMappingEntity(
     merchantKey = merchantKey,
     category = category,
     updatedAt = updatedAt,
+)
+
+fun MonthlyBudgetEntity.toDomain(): MonthlyBudget = MonthlyBudget(
+    ledger = ledger,
+    yearMonth = yearMonth,
+    category = category,
+    limitVnd = limitVnd,
+    alertLevel = alertLevel,
+)
+
+fun MonthlyBudget.toEntity(): MonthlyBudgetEntity = MonthlyBudgetEntity(
+    ledger = ledger,
+    yearMonth = yearMonth,
+    category = category,
+    limitVnd = limitVnd,
+    alertLevel = alertLevel,
 )

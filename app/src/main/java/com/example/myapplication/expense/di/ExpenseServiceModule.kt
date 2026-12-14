@@ -3,8 +3,10 @@ package com.example.myapplication.expense.di
 import com.example.myapplication.expense.data.remote.AiClassificationCoordinator
 import com.example.myapplication.expense.data.repository.LocalCategoryResolver
 import com.example.myapplication.expense.data.repository.PostIngestionHook
+import com.example.myapplication.expense.data.service.AndroidBudgetAlertNotifier
 import com.example.myapplication.expense.data.service.AndroidNotificationPermissionChecker
 import com.example.myapplication.expense.data.service.BankNotificationParser
+import com.example.myapplication.expense.data.service.BudgetAlertNotifier
 import com.example.myapplication.expense.data.service.DefaultBankNotificationParser
 import com.example.myapplication.expense.data.service.NotificationPermissionChecker
 import com.example.myapplication.expense.domain.usecase.ClassifyExpenseLocallyUseCase
@@ -41,4 +43,10 @@ abstract class ExpenseServiceModule {
     abstract fun bindPostIngestionHook(
         impl: AiClassificationCoordinator,
     ): PostIngestionHook
+
+    @Binds
+    @Singleton
+    abstract fun bindBudgetAlertNotifier(
+        impl: AndroidBudgetAlertNotifier,
+    ): BudgetAlertNotifier
 }

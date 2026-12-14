@@ -71,4 +71,21 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE ledger = :ledger")
     suspend fun deleteAllByLedger(ledger: LedgerType): Int
+
+    @Query(
+        """
+        SELECT amountVnd FROM transactions
+        WHERE ledger = :ledger
+          AND direction = 'EXPENSE'
+          AND category = :category
+          AND occurredAt >= :startInclusiveUtcMs
+          AND occurredAt < :endExclusiveUtcMs
+        """
+    )
+    suspend fun listExpenseAmountsForCategoryInRange(
+        ledger: LedgerType,
+        category: ExpenseCategory,
+        startInclusiveUtcMs: Long,
+        endExclusiveUtcMs: Long,
+    ): List<Long>
 }
