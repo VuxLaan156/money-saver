@@ -1,0 +1,57 @@
+{
+  "sourceId": "MB_BANK",
+  "packageName": "com.mbmobile",
+  "cases": [
+    {
+      "caseId": "mb_expense_bookstore",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.mbmobile|3001|null|10003",
+      "postedAtEpochMs": 1765686000000,
+      "title": "MB Bank",
+      "text": "TK 0987654321001|GD: -120,000VND 14/12/26 11:20 |SD: 980,000VND|ND: Nha sach Fahasa mua giao trinh. Ref FT2634800991",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 120000,
+        "occurredAtIso": "2026-12-14T11:20:00+07:00",
+        "descriptionContains": "Nha sach Fahasa",
+        "forbiddenSubstrings": ["0987654321001", "980,000", "FT2634800991"],
+        "merchantKey": "fahasa"
+      }
+    },
+    {
+      "caseId": "mb_income_parttime",
+      "kind": "INCOME",
+      "notificationKey": "0|com.mbmobile|3002|null|10003",
+      "postedAtEpochMs": 1765690000000,
+      "title": "MB Bank",
+      "text": "TK 0987654321001|GD: +500,000VND 14/12/26 12:25 |SD: 1,480,000VND|ND: Luong gia su toan thang 12",
+      "expected": {
+        "accepted": true,
+        "direction": "INCOME",
+        "amountVnd": 500000,
+        "occurredAtIso": "2026-12-14T12:25:00+07:00",
+        "descriptionContains": "Luong gia su toan",
+        "forbiddenSubstrings": ["0987654321001", "1,480,000"]
+      }
+    },
+    {
+      "caseId": "mb_ignore_otp",
+      "kind": "OTP",
+      "notificationKey": "0|com.mbmobile|3003|null|10003",
+      "postedAtEpochMs": 1765690100000,
+      "title": "MB Bank",
+      "text": "Digital OTP xac thuc giao dich 120,000VND la 654321",
+      "expected": { "accepted": false }
+    },
+    {
+      "caseId": "mb_ignore_balance",
+      "kind": "BALANCE_ONLY",
+      "notificationKey": "0|com.mbmobile|3004|null|10003",
+      "postedAtEpochMs": 1765690200000,
+      "title": "MB Bank",
+      "text": "TK 0987654321001 | SD: 1,480,000VND",
+      "expected": { "accepted": false }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "sourceId": "BIDV",
+  "packageName": "com.vnpay.bidv",
+  "cases": [
+    {
+      "caseId": "bidv_expense_utilities",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.vnpay.bidv|4001|null|10004",
+      "postedAtEpochMs": 1765687000000,
+      "title": "BIDV SmartBanking",
+      "text": "Tai khoan 21510001234567 tai BIDV thay doi -185,000 VND luc 14/12/2026 11:36. So du: 1,115,000 VND. ND: Thanh toan hoa don dien nuoc phong tro 0912345678",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 185000,
+        "occurredAtIso": "2026-12-14T11:36:00+07:00",
+        "descriptionContains": "hoa don dien nuoc",
+        "forbiddenSubstrings": ["21510001234567", "1,115,000", "0912345678"]
+      }
+    },
+    {
+      "caseId": "bidv_income_refund",
+      "kind": "INCOME",
+      "notificationKey": "0|com.vnpay.bidv|4002|null|10004",
+      "postedAtEpochMs": 1765691000000,
+      "title": "BIDV SmartBanking",
+      "text": "Tai khoan 21510001234567 tai BIDV thay doi +65,000 VND luc 14/12/2026 12:40. So du: 1,180,000 VND. ND: Ban chia tien an nhom",
+      "expected": {
+        "accepted": true,
+        "direction": "INCOME",
+        "amountVnd": 65000,
+        "occurredAtIso": "2026-12-14T12:40:00+07:00",
+        "descriptionContains": "Ban chia tien an nhom",
+        "forbiddenSubstrings": ["21510001234567", "1,180,000"]
+      }
+    },
+    {
+      "caseId": "bidv_ignore_promo",
+      "kind": "PROMO",
+      "notificationKey": "0|com.vnpay.bidv|4003|null|10004",
+      "postedAtEpochMs": 1765691100000,
+      "title": "BIDV SmartBanking",
+      "text": "Khuyen mai giam 30,000 VND khi dat ve xe tren BIDV SmartBanking",
+      "expected": { "accepted": false }
+    },
+    {
+      "caseId": "bidv_ignore_otp",
+      "kind": "OTP",
+      "notificationKey": "0|com.vnpay.bidv|4004|null|10004",
+      "postedAtEpochMs": 1765691200000,
+      "title": "BIDV SmartBanking",
+      "text": "SmartOTP: Ma xac nhan 918273 cho giao dich 185,000 VND",
+      "expected": { "accepted": false }
+    }
+  ]
+}

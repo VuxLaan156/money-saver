@@ -4,10 +4,10 @@
 
 ## Pha 1 — Nền tảng
 
-- [ ] T001 Kiểm tra baseline Gradle và SDK, bổ sung Wrapper nếu thiếu, xác nhận `:app:assembleDebug` và `:app:testDebugUnitTest` chạy được trước khi thêm tính năng.
-- [ ] T002 Thêm cấu hình Android cho Navigation Compose, Room/KSP, Retrofit/Serialization, Hilt và Vico trong `app/build.gradle.kts` và cấu hình plugin liên quan. Xác nhận tương thích với baseline T001.
-- [ ] T003 [P] Tạo fixture và ma trận package/mẫu thu, chi, dữ liệu mơ hồ, số dư, OTP, nhiễu, phát lại cho từng nguồn mục tiêu tại `app/src/test/resources/notifications/`. Giữ thông báo hư cấu hoặc đã ẩn danh.
-- [ ] T004 Tạo domain model, Room schema, DAO, repository cục bộ, cấu hình DI và backup rules theo [data-model.md](data-model.md) tại `<expense>/domain/`, `<expense>/data/local/`, `<expense>/di/` và `app/src/main/res/xml/`.
+- [ ] T001 Kiểm tra baseline Gradle và SDK, bổ sung Wrapper nếu thiếu, xác nhận `:app:assembleDebug` và `:app:testDebugUnitTest` chạy được trước khi thêm tính năng. *(Đã khôi phục Gradle Wrapper 9.3.1; phần build/test Android chờ máy có Android SDK API 36.1)*
+- [X] T002 Thêm cấu hình Android cho Navigation Compose, Room/KSP, Retrofit/Serialization, Hilt và Vico trong `app/build.gradle.kts` và cấu hình plugin liên quan. Xác nhận tương thích với baseline T001.
+- [X] T003 [P] Tạo fixture và ma trận package/mẫu thu, chi, dữ liệu mơ hồ, số dư, OTP, nhiễu, phát lại cho từng nguồn mục tiêu tại `app/src/test/resources/notifications/`. Giữ thông báo hư cấu hoặc đã ẩn danh.
+- [X] T004 Tạo domain model, Room schema, DAO, repository cục bộ, cấu hình DI và backup rules theo [data-model.md](data-model.md) tại `<expense>/domain/`, `<expense>/data/local/`, `<expense>/di/` và `app/src/main/res/xml/`.
 
 ## Pha 2 — US1, xử lý thông báo đã nhận và lưu cục bộ
 

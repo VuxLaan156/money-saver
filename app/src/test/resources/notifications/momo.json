@@ -1,0 +1,83 @@
+{
+  "sourceId": "MOMO",
+  "packageName": "com.mservice.momotransfer",
+  "cases": [
+    {
+      "caseId": "momo_expense_lunch",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.mservice.momotransfer|5001|null|10005",
+      "postedAtEpochMs": 1765687500000,
+      "title": "Thanh toán thành công",
+      "text": "Bạn vừa thanh toán 45.000đ tại Cơm Tấm Sài Gòn. Mã giao dịch: 4589123401. Số dư ví: 320.000đ",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 45000,
+        "usesPostedAt": true,
+        "descriptionContains": "Cơm Tấm Sài Gòn",
+        "forbiddenSubstrings": ["4589123401", "320.000"],
+        "merchantKey": "com_tam_sai_gon"
+      }
+    },
+    {
+      "caseId": "momo_expense_shopee",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.mservice.momotransfer|5002|null|10005",
+      "postedAtEpochMs": 1765687600000,
+      "title": "Chuyển tiền thành công",
+      "text": "Bạn đã thanh toán 159.000đ cho ShopeePay đơn hàng phụ kiện. Mã GD 9988776655",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 159000,
+        "usesPostedAt": true,
+        "descriptionContains": "ShopeePay",
+        "forbiddenSubstrings": ["9988776655"],
+        "merchantKey": "shopee"
+      }
+    },
+    {
+      "caseId": "momo_income_receive",
+      "kind": "INCOME",
+      "notificationKey": "0|com.mservice.momotransfer|5003|null|10005",
+      "postedAtEpochMs": 1765691500000,
+      "title": "Bạn vừa nhận được tiền",
+      "text": "Bạn vừa nhận 100.000đ từ NGUYEN VAN A. Lời nhắn: Chia tiền trà sữa. Mã GD: 1122334455",
+      "expected": {
+        "accepted": true,
+        "direction": "INCOME",
+        "amountVnd": 100000,
+        "usesPostedAt": true,
+        "descriptionContains": "Chia tiền trà sữa",
+        "forbiddenSubstrings": ["1122334455"]
+      }
+    },
+    {
+      "caseId": "momo_ignore_promo",
+      "kind": "PROMO",
+      "notificationKey": "0|com.mservice.momotransfer|5004|null|10005",
+      "postedAtEpochMs": 1765691600000,
+      "title": "Quà tặng MoMo",
+      "text": "Nhận ngay thẻ quà 20.000đ khi mua trà sữa hôm nay!",
+      "expected": { "accepted": false }
+    },
+    {
+      "caseId": "momo_ignore_otp",
+      "kind": "OTP",
+      "notificationKey": "0|com.mservice.momotransfer|5005|null|10005",
+      "postedAtEpochMs": 1765691700000,
+      "title": "Bảo mật MoMo",
+      "text": "Mã OTP đăng nhập của bạn là 123456. Không chia sẻ cho bất kỳ ai.",
+      "expected": { "accepted": false }
+    },
+    {
+      "caseId": "momo_ignore_balance",
+      "kind": "BALANCE_ONLY",
+      "notificationKey": "0|com.mservice.momotransfer|5006|null|10005",
+      "postedAtEpochMs": 1765691800000,
+      "title": "Ví MoMo",
+      "text": "Số dư ví hiện tại của bạn là 320.000đ",
+      "expected": { "accepted": false }
+    }
+  ]
+}
