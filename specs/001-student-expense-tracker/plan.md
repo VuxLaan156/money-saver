@@ -39,6 +39,8 @@ backend/tests/
 3. Repository kiểm tra quy tắc cá nhân trước, rồi đối chiếu từ khóa đã chuẩn hóa. Lưu giao dịch và kết quả cục bộ nguyên tử. Chỉ bản ghi mới, thật, là khoản chi chưa có danh mục, đang bật AI và có mô tả an toàn mới được đưa vào hàng chờ giới hạn. Dữ liệu đã lưu vẫn hiện nếu tiến trình dừng trước khi gọi AI.
 4. Retrofit gọi FastAPI với timeout toàn tuyến đề xuất 5 giây. Backend xác thực payload, giới hạn lưu lượng và kích thước, chuyển mô tả như dữ liệu đầu vào cho Gemini, kiểm tra danh mục trả về theo enum. Lỗi hoặc danh mục không xác định giữ Chưa phân loại. Trước lúc gửi và lúc áp dụng kết quả, kiểm tra AI vẫn bật và cùng phiên cài đặt. Chỉ cập nhật nếu bản ghi vẫn tồn tại, chưa phân loại và phiên bản chỉnh sửa còn khớp.
 5. Room phát Flow cho sổ, dashboard và bộ lọc. Sửa danh mục thủ công và cập nhật quy tắc cá nhân trong một transaction. Tổng hợp bằng cửa sổ `[start, end)` theo múi giờ Việt Nam.
+6. Màn hình Ngân sách cho chọn tháng và chỉnh hạn mức từng danh mục. Trong cùng transaction Room với thay đổi sổ hoặc hạn mức, tính lại các cặp tháng và danh mục bị ảnh hưởng, gồm cả giá trị cũ và mới. So sánh bằng số nguyên tránh tràn. Dùng trạng thái đã lưu để chỉ tạo cảnh báo khi tăng mức theo BR-12. Khi đổi tháng hoặc mở lại, đồng bộ hiển thị từ Room.
+7. Dùng một thông báo Android cho mỗi danh mục và tháng hiện tại. Thay thế thông báo khi tăng mức, cập nhật im lặng hoặc thu hồi khi giảm, gỡ hạn mức hay sang tháng. Kiểm tra lại trạng thái trước khi gửi. Khi người dùng từ chối quyền gửi, vẫn hiển thị cảnh báo trên dashboard. Hạn mức và tổng chi chỉ xử lý trên thiết bị.
 
 ## Mốc triển khai
 
@@ -46,4 +48,5 @@ backend/tests/
 2. **Thu chi cục bộ** — luồng quyền, parser theo nguồn, chống trùng, nhập/sửa/xóa, phân loại hai tầng cục bộ.
 3. **Phân loại trực tuyến** — backend, hợp đồng JSON, lựa chọn bật/tắt, xử lý lỗi và phản hồi muộn.
 4. **Dashboard và demo** — xu hướng, cơ cấu, điều hướng và demo ngoại tuyến.
-5. **Nghiệm thu** — chạy ma trận nguồn, đo SC-002 và kiểm tra rò rỉ dữ liệu trước khi công bố danh sách hỗ trợ.
+5. **Ngân sách** — đặt hạn mức theo tháng, theo dõi tiến độ và cảnh báo trên thiết bị.
+6. **Nghiệm thu** — chạy ma trận nguồn và ngân sách, đo SC-002 và kiểm tra rò rỉ dữ liệu.

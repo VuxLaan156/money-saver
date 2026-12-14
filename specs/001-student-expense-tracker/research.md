@@ -10,4 +10,6 @@
 | AI và lưu trữ backend | Chọn Gemini Flash làm provider đầu tiên, mock khi kiểm thử. Backend phân loại không trạng thái vì các bảng nghiệp vụ đều ở Room. Hoãn PostgreSQL/SQLAlchemy đến khi có nhu cầu lưu trạng thái rõ ràng. |
 | Mặc định của AI | AI tắt mặc định. Làm sạch theo hướng chỉ lấy cụm mô tả cần thiết. Khi phần an toàn không xác định được, giữ Chưa phân loại để người dùng sửa. |
 | Demo | Đặt công cụ mô phỏng trong bản demo/debug. Dùng namespace dữ liệu riêng nhưng chung parser và repository, tránh yêu cầu cấp quyền và tạo giao dịch thật. |
+| Kết nối | Chuyển tiền diễn ra bên ngoài Money Saver. Duy trì xử lý cục bộ cho thông báo đã nhận, xem sổ, ngân sách và nhập tiền mặt. Chế độ máy bay kiểm tra bằng dữ liệu mô phỏng. |
+| Hạn mức | Chọn ngưỡng sớm 80% để người dùng còn 20% ngân sách điều chỉnh. Mỗi tháng đặt độc lập để phù hợp các tháng có học phí hoặc khoản chi bất thường. |
 | Mục tiêu thị trường | Các ước tính PAM/SAM/SOM là bối cảnh trong tài liệu nguồn. Phạm vi nghiệm thu tập trung vào luồng ghi nhận, phân loại và tổng hợp giao dịch. |

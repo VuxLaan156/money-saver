@@ -9,7 +9,7 @@
 - [ ] T003 [P] Tạo fixture và ma trận package/mẫu thu, chi, dữ liệu mơ hồ, số dư, OTP, nhiễu, phát lại cho từng nguồn mục tiêu tại `app/src/test/resources/notifications/`. Giữ thông báo hư cấu hoặc đã ẩn danh.
 - [ ] T004 Tạo domain model, Room schema, DAO, repository cục bộ, cấu hình DI và backup rules theo [data-model.md](data-model.md) tại `<expense>/domain/`, `<expense>/data/local/`, `<expense>/di/` và `app/src/main/res/xml/`.
 
-## Pha 2 — US1, ghi nhận và lưu ngoại tuyến
+## Pha 2 — US1, xử lý thông báo đã nhận và lưu cục bộ
 
 - [ ] T005 [US1] Viết parser theo nguồn và test trích xuất, làm sạch, bỏ qua trường hợp mơ hồ với fixture T003 tại `<expense>/data/service/` và `app/src/test/`. FR-002, SC-001.
 - [ ] T006 [US1] Ghi giao dịch và dấu phát lại nguyên tử tại `<expense>/data/repository/`. Kiểm thử phát lại đồng thời, phát lại sau khởi động, sau khi xóa và trường hợp hai giao dịch trùng số tiền. FR-003, SC-003.
@@ -29,11 +29,17 @@
 - [ ] T014 [US3] Tạo dashboard, charts tương tác, trạng thái trống và điều hướng từ launcher hiện có tại `<expense>/ui/dashboard/`, `<expense>/ui/navigation/` và `app/src/main/java/com/example/myapplication/MainActivity.kt`. FR-007, SC-004.
 - [ ] T015 [US4] Tạo simulator demo/debug với fixture hư cấu, đặt lại sổ demo và nối vào pipeline chung tại `app/src/debug/` và `<expense>/ui/settings/`. FR-008, SC-005.
 
-## Pha 5 — Nghiệm thu
+## Pha 5 — US5, ngân sách tháng
 
-- [ ] T016 Chạy [quickstart.md](quickstart.md) trên Pixel 9 Emulator. Xác minh fixture từng nguồn, trạng thái quyền, CRUD và chế độ demo. FR-001–FR-008, SC-001, SC-003–SC-005.
+- [ ] T018 [US5] Thêm monthly_budgets, migration Room, truy vấn tổng theo tháng và danh mục cùng kiểm thử dữ liệu cũ trong `<expense>/data/local/`. Phụ thuộc T004 và T013. FR-009, SC-006.
+- [ ] T019 [US5] Tạo màn hình đặt, sửa, gỡ hạn mức và hiển thị tiến độ theo tháng trong `<expense>/ui/budget/` và dashboard. Kiểm tra đầu vào và kỳ chưa đặt. FR-009, FR-010.
+- [ ] T020 [US5] Tính mức theo BR-09 đến BR-12 trong `<expense>/domain/usecase/`, nối repository và thông báo Android. Kiểm thử cập nhật đồng thời, thay đổi kỳ, quyền gửi, chống lặp và tách demo. FR-010, SC-006.
+
+## Pha 6 — Nghiệm thu
+
+- [ ] T016 Chạy [quickstart.md](quickstart.md) trên Pixel 9 Emulator. Xác minh fixture từng nguồn, trạng thái quyền, CRUD và chế độ demo. FR-001–FR-008, SC-001, SC-003–SC-005. Chạy thêm A8–A11 sau T020 cho FR-009, FR-010 và SC-006.
 - [ ] T017 Đo P95 với 100 giao dịch tổng hợp theo SC-002, kiểm tra payload mạng và backup. Ghi kết quả và danh sách nguồn đã xác minh vào hồ sơ nghiệm thu của feature. SC-002, SC-005.
 
 ## Mốc có thể trình diễn
 
-Hoàn thành T008 để trình diễn ghi sổ tự động ngoại tuyến. Sau T012 có thể nghiệm thu ba tầng phân loại. T014 và T015 hoàn thiện dashboard và demo. Pha 5 phụ thuộc toàn bộ các pha trước.
+T008 cho phép trình diễn ghi sổ từ thông báo đã nhận. Sau T012 có thể nghiệm thu ba tầng phân loại. T014 và T015 hoàn thiện dashboard và demo. T018–T020 bổ sung ngân sách. Pha 6 phụ thuộc toàn bộ các pha trước.
