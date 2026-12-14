@@ -49,6 +49,13 @@ interface ExpenseRepository {
 
     suspend fun insertManualTransaction(transaction: Transaction): Transaction
     suspend fun updateManualTransaction(transaction: Transaction): Transaction
+    suspend fun applyAiClassificationIfUnchanged(
+        transactionId: String,
+        ledger: LedgerType,
+        category: ExpenseCategory,
+        expectedEditVersion: Int,
+    ): Boolean
+
     suspend fun deleteTransaction(id: String): Boolean
     suspend fun resetDemoLedger()
 }
@@ -155,6 +162,23 @@ open class LocalExpenseRepository @Inject constructor(
         // Keep processed_notification_events entry intact so replayed notifications
         // do not recreate a user-deleted transaction (data-model.md).
         return transactionDao.deleteById(id) > 0
+    }
+
+    override suspend fun applyAiClassificationIfUnchanged(
+        transactionId: String,
+        ledger: LedgerType,
+        category: ExpenseCategory,
+        expectedEditVersion: Int,
+    ): Boolean {
+        if (ledger != LedgerType.LIVE || !category.isDefinedExpense) return false
+        return transactionDao.applyAiCategoryIfUnchanged(
+            transactionId = transactionId,
+            ledger = ledger,
+            newCategory = category,
+            categorySource = CategorySource.AI,
+            expectedCurrentCategory = ExpenseCategory.UNCATEGORIZED,
+            expectedEditVersion = expectedEditVersion,
+        ) > 0
     }
 
     override suspend fun resetDemoLedger() {

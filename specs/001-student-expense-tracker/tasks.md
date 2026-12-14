@@ -18,10 +18,10 @@
 
 ## Pha 3 — US2, phân loại và chỉnh sửa
 
-- [ ] T009 [US2] Tích hợp quy tắc cá nhân → từ khóa vào giao dịch chi trước lần ghi đầu tiên. Kiểm thử xung đột và mô tả không có khóa rõ ràng tại `<expense>/domain/usecase/`. FR-004, SC-003.
-- [ ] T010 [US2] Hoàn thiện thêm/sửa/xóa, lưu quy tắc cùng lần sửa và cập nhật Flow trong `<expense>/ui/transaction/` và `<expense>/data/repository/`. FR-005, SC-003.
-- [ ] T011 [P] [US2] Tạo FastAPI, cấu hình Gemini Flash phía server, validation và giới hạn lưu lượng với provider giả, dựa trên [hợp đồng](contracts/classify.openapi.json) tại `backend/app/` và `backend/tests/`. FR-006, SC-005.
-- [ ] T012 [US2] Tích hợp cài đặt bật/tắt, sanitizer cho payload, Retrofit, timeout và cập nhật kết quả có điều kiện tại `<expense>/data/remote/` và `<expense>/data/repository/`. Kiểm thử bật/tắt trong lúc chờ, lỗi, kết quả muộn sau khi sửa/xóa và chặn demo. Phụ thuộc T010–T011. FR-004, FR-006, SC-003, SC-005.
+- [X] T009 [US2] Tích hợp quy tắc cá nhân → từ khóa vào giao dịch chi trước lần ghi đầu tiên. Kiểm thử xung đột và mô tả không có khóa rõ ràng tại `<expense>/domain/usecase/`. FR-004, SC-003.
+- [X] T010 [US2] Hoàn thiện thêm/sửa/xóa, lưu quy tắc cùng lần sửa và cập nhật Flow trong `<expense>/ui/transaction/` và `<expense>/data/repository/`. FR-005, SC-003.
+- [X] T011 [P] [US2] Tạo FastAPI, cấu hình Gemini Flash phía server, validation và giới hạn lưu lượng với provider giả, dựa trên [hợp đồng](contracts/classify.openapi.json) tại `backend/app/` và `backend/tests/`. FR-006, SC-005.
+- [X] T012 [US2] Tích hợp cài đặt bật/tắt, sanitizer cho payload, Retrofit, timeout và cập nhật kết quả có điều kiện tại `<expense>/data/remote/` và `<expense>/data/repository/`. Kiểm thử bật/tắt trong lúc chờ, lỗi, kết quả muộn sau khi sửa/xóa và chặn demo. Phụ thuộc T010–T011. FR-004, FR-006, SC-003, SC-005.
 
 ## Pha 4 — US3 và US4, dashboard và demo
 
