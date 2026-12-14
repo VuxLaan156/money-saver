@@ -1,0 +1,116 @@
+package com.example.myapplication.expense.data.service
+
+import java.text.Normalizer
+
+object NotificationTextSanitizer {
+
+    private val balanceClauseRegex = Regex(
+        """(?i)(?:so\s*du(?:\s*(?:kha\s*dung|tai\s*khoan|vi|hien\s*tai))?|số\s*dư(?:\s*(?:khả\s*dụng|tài\s*khoản|ví|hiện\s*tại))?|sd)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)\b""",
+    )
+    private val accountClauseRegex = Regex(
+        """(?i)(?:sd\s*tk|tk|tai\s*khoan|tài\s*khoản)\s*[:.]?\s*[a-z0-9*]{4,24}\b""",
+    )
+    private val referenceClauseRegex = Regex(
+        """(?i)(?:ref|ma\s*gd|mã\s*gd|ma\s*giao\s*dich|mã\s*giao\s*dịch)\s*[:.]?\s*[a-z0-9._-]{4,32}""",
+    )
+    private val ftRefRegex = Regex("""(?i)\b(?:mbvcb|vcb|ft|gd)[.\-_]?[a-z0-9]{6,20}\b""")
+    private val phoneRegex = Regex("""(?<!\d)(?:\+84|0)\d{9,10}(?!\d)""")
+    private val longNumberRegex = Regex("""(?<!\d)\d{8,}(?!\d)""")
+    private val leadingPrefixRegex = Regex(
+        """(?i)^(?:noi\s*dung|nội\s*dung|nd|loi\s*nhan|lời\s*nhắn|tai|tại|cho|tu|từ)\s*[:\-]?\s*""",
+    )
+    private val multiSpaceRegex = Regex("""\s+""")
+
+    private val knownMerchants: List<Pair<Regex, String>> = listOf(
+        Regex("""highlands\s*coffee""") to "highlands_coffee",
+        Regex("""phuc\s*long""") to "phuc_long",
+        Regex("""the\s*coffee\s*house""") to "the_coffee_house",
+        Regex("""starbucks""") to "starbucks",
+        Regex("""katinat""") to "katinat",
+        Regex("""grab(?:bike|car|food|express)?""") to "grab",
+        Regex("""be(?:bike|car|food)?\b""") to "be",
+        Regex("""xanh\s*sm""") to "xanh_sm",
+        Regex("""fahasa""") to "fahasa",
+        Regex("""shopee(?:pay|food)?""") to "shopee",
+        Regex("""lazada""") to "lazada",
+        Regex("""tiki""") to "tiki",
+        Regex("""circle\s*k""") to "circle_k",
+        Regex("""gs25""") to "gs25",
+        Regex("""winmart|vinmart""") to "winmart",
+        Regex("""bach\s*hoa\s*xanh""") to "bach_hoa_xanh",
+        Regex("""com\s*tam\s*sai\s*gon""") to "com_tam_sai_gon",
+        Regex("""banh\s*mi\s*huynh\s*hoa""") to "banh_mi_huynh_hoa",
+        Regex("""pho\s*bo\s*ha\s*noi""") to "pho_bo_ha_noi",
+    )
+
+    private val genericDescriptions = setOf(
+        "chuyen tien",
+        "thanh toan",
+        "giao dich",
+        "rut tien",
+        "nop tien",
+        "tien mat",
+        "chuyen khoan",
+        "khong co mo ta",
+    )
+
+    fun sanitizeDescription(raw: String): String {
+        var cleaned = raw
+            .replace(balanceClauseRegex, " ")
+            .replace(accountClauseRegex, " ")
+            .replace(referenceClauseRegex, " ")
+            .replace(ftRefRegex, " ")
+            .replace(phoneRegex, " ")
+            .replace(longNumberRegex, " ")
+            .replace("|", " ")
+            .replace(Regex("""[.;:,]+$"""), "")
+            .replace(multiSpaceRegex, " ")
+            .trim()
+
+        while (leadingPrefixRegex.containsMatchIn(cleaned)) {
+            cleaned = cleaned.replaceFirst(leadingPrefixRegex, "").trim()
+        }
+
+        cleaned = cleaned
+            .trim(' ', '.', ',', ';', ':', '-', '|')
+            .replace(multiSpaceRegex, " ")
+
+        return if (cleaned.length > 160) cleaned.take(160).trim() else cleaned
+    }
+
+    fun extractReliableMerchantKey(sanitizedDescription: String): String? {
+        if (sanitizedDescription.isBlank()) return null
+        val normalized = normalizeAscii(sanitizedDescription)
+        if (normalized in genericDescriptions) return null
+
+        for ((pattern, key) in knownMerchants) {
+            if (pattern.containsMatchIn(normalized)) {
+                return key
+            }
+        }
+        return null
+    }
+
+    fun isSafeForAiClassification(sanitizedDescription: String): Boolean {
+        if (sanitizedDescription.isBlank() || sanitizedDescription.length > 160) return false
+        if (phoneRegex.containsMatchIn(sanitizedDescription)) return false
+        if (longNumberRegex.containsMatchIn(sanitizedDescription)) return false
+        if (balanceClauseRegex.containsMatchIn(sanitizedDescription)) return false
+        val normalized = normalizeAscii(sanitizedDescription)
+        if (normalized.length < 3 || normalized in genericDescriptions) return false
+        return normalized.any { it.isLetter() }
+    }
+
+    fun normalizeAscii(input: String): String {
+        val decomposed = Normalizer.normalize(input, Normalizer.Form.NFD)
+        val noDiacritics = decomposed
+            .replace(Regex("""\p{InCombiningDiacriticalMarks}+"""), "")
+            .replace('đ', 'd')
+            .replace('Đ', 'D')
+        return noDiacritics
+            .lowercase()
+            .replace(Regex("""[^a-z0-9\s]"""), " ")
+            .replace(multiSpaceRegex, " ")
+            .trim()
+    }
+}

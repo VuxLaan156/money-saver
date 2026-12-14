@@ -13,12 +13,20 @@ import com.example.myapplication.expense.domain.model.CategorySource
 import com.example.myapplication.expense.domain.model.ExpenseCategory
 import com.example.myapplication.expense.domain.model.LedgerType
 import com.example.myapplication.expense.domain.model.MerchantMapping
+import com.example.myapplication.expense.domain.model.ParsedNotification
 import com.example.myapplication.expense.domain.model.Transaction
 import com.example.myapplication.expense.domain.model.TransactionDirection
+import com.example.myapplication.expense.domain.model.TransactionOrigin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
+
+sealed interface IngestionResult {
+    data class Inserted(val transaction: Transaction) : IngestionResult
+    data object Duplicate : IngestionResult
+    data object Ignored : IngestionResult
+}
 
 interface ExpenseRepository {
     fun observeTransactions(ledger: LedgerType): Flow<List<Transaction>>
@@ -30,6 +38,15 @@ interface ExpenseRepository {
 
     suspend fun getTransactionById(id: String): Transaction?
     suspend fun findMerchantMapping(ledger: LedgerType, merchantKey: String): MerchantMapping?
+    suspend fun ingestParsedNotification(
+        ledger: LedgerType,
+        origin: TransactionOrigin,
+        parsed: ParsedNotification,
+        category: ExpenseCategory,
+        categorySource: CategorySource,
+        processedAt: Long = System.currentTimeMillis(),
+    ): IngestionResult
+
     suspend fun insertManualTransaction(transaction: Transaction): Transaction
     suspend fun updateManualTransaction(transaction: Transaction): Transaction
     suspend fun deleteTransaction(id: String): Boolean
@@ -64,6 +81,38 @@ open class LocalExpenseRepository @Inject constructor(
         ledger: LedgerType,
         merchantKey: String,
     ): MerchantMapping? = merchantMappingDao.find(ledger, merchantKey)?.toDomain()
+
+    override suspend fun ingestParsedNotification(
+        ledger: LedgerType,
+        origin: TransactionOrigin,
+        parsed: ParsedNotification,
+        category: ExpenseCategory,
+        categorySource: CategorySource,
+        processedAt: Long,
+    ): IngestionResult {
+        val candidate = normalizeDirectionAndCategory(
+            Transaction(
+                ledger = ledger,
+                origin = origin,
+                sourceId = parsed.sourceId,
+                eventFingerprint = parsed.eventFingerprint,
+                direction = parsed.direction,
+                amountVnd = parsed.amountVnd,
+                occurredAt = parsed.occurredAt,
+                description = parsed.sanitizedDescription,
+                merchantKey = parsed.merchantKey,
+                category = category,
+                categorySource = categorySource,
+            )
+        )
+        val inserted = recordNotificationAtomically(
+            transaction = candidate,
+            sourceId = parsed.sourceId,
+            eventFingerprint = parsed.eventFingerprint,
+            processedAt = processedAt,
+        )
+        return if (inserted) IngestionResult.Inserted(candidate) else IngestionResult.Duplicate
+    }
 
     override suspend fun insertManualTransaction(transaction: Transaction): Transaction {
         val normalized = normalizeDirectionAndCategory(transaction)

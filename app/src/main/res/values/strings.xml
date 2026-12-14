@@ -1,4 +1,5 @@
 <resources>
-    <string name="app_name">My Application</string>
+    <string name="app_name">Money Saver</string>
     <string name="course_grid_title">Programming courses</string>
+    <string name="notification_listener_label">Money Saver — Đọc thông báo giao dịch</string>
 </resources>

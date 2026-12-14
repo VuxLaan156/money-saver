@@ -11,10 +11,10 @@
 
 ## Pha 2 — US1, xử lý thông báo đã nhận và lưu cục bộ
 
-- [ ] T005 [US1] Viết parser theo nguồn và test trích xuất, làm sạch, bỏ qua trường hợp mơ hồ với fixture T003 tại `<expense>/data/service/` và `app/src/test/`. FR-002, SC-001.
-- [ ] T006 [US1] Ghi giao dịch và dấu phát lại nguyên tử tại `<expense>/data/repository/`. Kiểm thử phát lại đồng thời, phát lại sau khởi động, sau khi xóa và trường hợp hai giao dịch trùng số tiền. FR-003, SC-003.
-- [ ] T007 [US1] Đăng ký listener, lọc nguồn đã xác minh và kiểm tra thông báo mới sau khi cấp/thu hồi quyền tại `app/src/main/AndroidManifest.xml` và `<expense>/data/service/`. FR-001.
-- [ ] T008 [US1] Xây màn hình quyền và sổ gần đây, hiển thị giao dịch từ Flow trong `<expense>/ui/settings/` và `<expense>/ui/transaction/`. Kiểm thử quyền bị từ chối, mất mạng, mở lại sổ. FR-001, FR-003.
+- [X] T005 [US1] Viết parser theo nguồn và test trích xuất, làm sạch, bỏ qua trường hợp mơ hồ với fixture T003 tại `<expense>/data/service/` và `app/src/test/`. FR-002, SC-001.
+- [X] T006 [US1] Ghi giao dịch và dấu phát lại nguyên tử tại `<expense>/data/repository/`. Kiểm thử phát lại đồng thời, phát lại sau khởi động, sau khi xóa và trường hợp hai giao dịch trùng số tiền. FR-003, SC-003.
+- [X] T007 [US1] Đăng ký listener, lọc nguồn đã xác minh và kiểm tra thông báo mới sau khi cấp/thu hồi quyền tại `app/src/main/AndroidManifest.xml` và `<expense>/data/service/`. FR-001.
+- [X] T008 [US1] Xây màn hình quyền và sổ gần đây, hiển thị giao dịch từ Flow trong `<expense>/ui/settings/` và `<expense>/ui/transaction/`. Kiểm thử quyền bị từ chối, mất mạng, mở lại sổ. FR-001, FR-003.
 
 ## Pha 3 — US2, phân loại và chỉnh sửa
 
