@@ -25,9 +25,9 @@
 
 ## Pha 4 — US3 và US4, dashboard và demo
 
-- [ ] T013 [US3] Tạo truy vấn biên kỳ, tổng hợp chính xác và kiểm thử ranh giới tại `<expense>/data/local/`. FR-007, SC-004.
-- [ ] T014 [US3] Tạo dashboard, charts tương tác, trạng thái trống và điều hướng từ launcher hiện có tại `<expense>/ui/dashboard/`, `<expense>/ui/navigation/` và `app/src/main/java/com/example/myapplication/MainActivity.kt`. FR-007, SC-004.
-- [ ] T015 [US4] Tạo simulator demo/debug với fixture hư cấu, đặt lại sổ demo và nối vào pipeline chung tại `app/src/debug/` và `<expense>/ui/settings/`. FR-008, SC-005.
+- [X] T013 [US3] Tạo truy vấn biên kỳ, tổng hợp chính xác và kiểm thử ranh giới tại `<expense>/data/local/`. FR-007, SC-004.
+- [X] T014 [US3] Tạo dashboard, charts tương tác, trạng thái trống và điều hướng từ launcher hiện có tại `<expense>/ui/dashboard/`, `<expense>/ui/navigation/` và `app/src/main/java/com/example/myapplication/MainActivity.kt`. FR-007, SC-004.
+- [X] T015 [US4] Tạo simulator demo/debug với fixture hư cấu, đặt lại sổ demo và nối vào pipeline chung tại `app/src/debug/` và `<expense>/ui/settings/`. FR-008, SC-005.
 
 ## Pha 5 — US5, ngân sách tháng
 
