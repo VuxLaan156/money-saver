@@ -18,7 +18,11 @@ class MoneySaverFlowTest {
 
     private fun click(label: String) {
         waitFor(label)
-        ui.onNodeWithText(label).performClick()
+        val node = ui.onNodeWithText(label)
+        if (hasAnyAncestor(hasScrollAction()).matches(node.fetchSemanticsNode())) {
+            node.performScrollTo()
+        }
+        node.assertIsDisplayed().performClick()
     }
 
     @Test
@@ -75,7 +79,7 @@ class MoneySaverFlowTest {
         waitFor("Gia dinh")
         click("Cài đặt")
         waitFor("Đặt lại dữ liệu Demo")
-        ui.onNodeWithText("Đặt lại dữ liệu Demo").performScrollTo().performClick()
+        click("Đặt lại dữ liệu Demo")
         waitFor("Đã đặt lại toàn bộ")
         click("Tổng quan")
         waitFor("Chưa có dữ liệu")
