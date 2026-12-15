@@ -1,5 +1,6 @@
 package com.example.myapplication.expense.debug
 
+import com.example.myapplication.expense.data.service.DemoMerchantPreset
 import com.example.myapplication.expense.data.service.DemoSampleKind
 
 /**
@@ -13,4 +14,6 @@ object DemoFeatureConfig {
         DemoSampleKind.INCOME,
         DemoSampleKind.INVALID,
     )
+
+    val availableMerchantPresets: List<DemoMerchantPreset> = DemoMerchantPreset.entries
 }

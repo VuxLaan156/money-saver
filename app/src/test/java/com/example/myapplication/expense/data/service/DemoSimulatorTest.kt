@@ -16,6 +16,7 @@ import com.example.myapplication.expense.domain.model.MerchantMapping
 import com.example.myapplication.expense.domain.model.MonthlyBudget
 import com.example.myapplication.expense.domain.model.ParsedNotification
 import com.example.myapplication.expense.domain.model.Transaction
+import com.example.myapplication.expense.domain.model.TransactionDirection
 import com.example.myapplication.expense.domain.model.TransactionOrigin
 import com.example.myapplication.expense.domain.usecase.ClassifyExpenseLocallyUseCase
 import kotlinx.coroutines.flow.Flow
@@ -106,20 +107,30 @@ class DemoSimulatorTest {
         }
 
         override fun observeMonthlyBudgets(ledger: LedgerType, yearMonth: String): Flow<List<MonthlyBudget>> =
-            kotlinx.coroutines.flow.emptyFlow()
+            budgets.map { list -> list.filter { it.ledger == ledger && it.yearMonth == yearMonth } }
+
+        private val budgets = MutableStateFlow<List<MonthlyBudget>>(emptyList())
 
         override suspend fun upsertMonthlyBudget(
             ledger: LedgerType,
             yearMonth: String,
             category: ExpenseCategory,
             limitVnd: Long,
-        ): MonthlyBudget = MonthlyBudget(ledger, yearMonth, category, limitVnd)
+        ): MonthlyBudget {
+            val item = MonthlyBudget(ledger, yearMonth, category, limitVnd)
+            budgets.value = budgets.value.filterNot {
+                it.ledger == ledger && it.yearMonth == yearMonth && it.category == category
+            } + item
+            return item
+        }
 
         override suspend fun removeMonthlyBudget(
             ledger: LedgerType,
             yearMonth: String,
             category: ExpenseCategory,
         ): Boolean = false
+
+        fun currentDemoBudgets(): List<MonthlyBudget> = budgets.value.filter { it.ledger == LedgerType.DEMO }
     }
 
     @Test
@@ -159,5 +170,61 @@ class DemoSimulatorTest {
 
         simulator.resetDemoData()
         assertEquals(0, repo.observeTransactions(LedgerType.DEMO).first().size)
+    }
+
+    @Test
+    fun generateMonthlySampleDatasetCoversStudentMerchantsAndBudgetsWithZeroAiCalls() = runTest {
+        val settings = FakeSettings()
+        val repo = FakeLedgerRepo()
+        var aiCalls = 0
+        val api = object : ClassifyApiService {
+            override suspend fun classify(request: ClassifyRequestDto): ClassifyResponseDto {
+                aiCalls++
+                return ClassifyResponseDto("OTHER")
+            }
+        }
+        val aiCoordinator = AiClassificationCoordinator(settings, repo, api)
+        val pipeline = NotificationIngestionPipeline(
+            parser = DefaultBankNotificationParser(),
+            localCategoryResolver = ClassifyExpenseLocallyUseCase(repo),
+            repository = repo,
+            postIngestionHook = aiCoordinator,
+        )
+        val simulator = DemoNotificationSimulator(pipeline, repo, settings)
+
+        val result = simulator.generateMonthlySampleDataset(nowEpochMs = 1_765_784_800_000L)
+        assertTrue(result.insertedCount >= 18)
+        assertEquals(5, result.budgetCount)
+
+        val demoTxs = repo.observeTransactions(LedgerType.DEMO).first()
+        assertEquals(result.insertedCount, demoTxs.size)
+        assertEquals(0, repo.observeTransactions(LedgerType.LIVE).first().size)
+        assertEquals(0, aiCalls)
+
+        val descriptions = demoTxs.joinToString(" | ") { it.description.lowercase() }
+        assertTrue(descriptions.contains("highlands"))
+        assertTrue(descriptions.contains("grab"))
+        assertTrue(descriptions.contains("shopee"))
+        assertTrue(descriptions.contains("winmart"))
+        assertTrue(descriptions.contains("học phí"))
+        assertTrue(descriptions.contains("tiền điện"))
+        assertTrue(descriptions.contains("tiền trọ"))
+        assertTrue(descriptions.contains("gia đình gửi tiền"))
+        assertTrue(descriptions.contains("lương làm thêm"))
+
+        val categories = demoTxs.map { it.category }.toSet()
+        assertTrue(ExpenseCategory.FOOD_DINING in categories)
+        assertTrue(ExpenseCategory.TRANSPORTATION in categories)
+        assertTrue(ExpenseCategory.SHOPPING in categories)
+        assertTrue(ExpenseCategory.STUDY in categories)
+        assertTrue(ExpenseCategory.UTILITIES in categories)
+        assertTrue(ExpenseCategory.UNCATEGORIZED in categories)
+        assertTrue(ExpenseCategory.INCOME in categories)
+
+        val incomeSum = demoTxs.filter { it.direction == TransactionDirection.INCOME }.sumOf { it.amountVnd }
+        val expenseSum = demoTxs.filter { it.direction == TransactionDirection.EXPENSE }.sumOf { it.amountVnd }
+        assertEquals(7_500_000L, incomeSum)
+        assertEquals(6_800_000L, expenseSum)
+        assertEquals(5, repo.currentDemoBudgets().size)
     }
 }
