@@ -261,15 +261,14 @@ private fun MetricCard(
 @Composable
 private fun ExpenseTrendChart(buckets: List<TrendBucketItem>) {
     val modelProducer = remember { CartesianChartModelProducer() }
-    val expenseValues = remember(buckets) {
-        buckets.map { it.expenseVnd.toDouble() / 1_000.0 }
-    }
-
-    LaunchedEffect(expenseValues) {
-        if (expenseValues.isNotEmpty()) {
+    LaunchedEffect(buckets) {
+        if (buckets.isNotEmpty()) {
             modelProducer.runTransaction {
                 columnSeries {
-                    series(expenseValues)
+                    series(
+                        x = buckets.map { it.bucketIndex },
+                        y = buckets.map { it.expenseVnd.toDouble() / 1_000.0 },
+                    )
                 }
             }
         }
