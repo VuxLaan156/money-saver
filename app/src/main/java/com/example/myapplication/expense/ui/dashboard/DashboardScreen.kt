@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myapplication.expense.data.local.PeriodGranularity
+import com.example.myapplication.expense.data.local.PeriodRange
 import com.example.myapplication.expense.domain.model.ExpenseCategory
 import com.example.myapplication.expense.domain.model.LedgerType
 import com.example.myapplication.expense.domain.usecase.CategoryBreakdownItem
@@ -50,7 +51,7 @@ import com.patrykandpatrick.vico.core.cartesian.data.columnSeries
 
 @Composable
 fun DashboardScreen(
-    onCategoryClick: (ExpenseCategory) -> Unit,
+    onCategoryClick: (ExpenseCategory, PeriodRange) -> Unit,
     modifier: Modifier = Modifier,
     budgetAlertsBanner: (@Composable () -> Unit)? = null,
     viewModel: DashboardViewModel = hiltViewModel(),
@@ -191,7 +192,7 @@ fun DashboardScreen(
                         summary.expenseBreakdown.forEach { item ->
                             CategoryBreakdownRow(
                                 item = item,
-                                onClick = { onCategoryClick(item.category) },
+                                onClick = { onCategoryClick(item.category, uiState.summary.period) },
                             )
                         }
                     }
