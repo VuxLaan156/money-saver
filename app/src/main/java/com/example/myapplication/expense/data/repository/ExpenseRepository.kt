@@ -2,23 +2,32 @@ package com.example.myapplication.expense.data.repository
 
 import androidx.room.withTransaction
 import com.example.myapplication.expense.data.local.ExpenseDatabase
+import com.example.myapplication.expense.data.local.PeriodBoundsCalculator
 import com.example.myapplication.expense.data.local.dao.MerchantMappingDao
+import com.example.myapplication.expense.data.local.dao.MonthlyBudgetDao
 import com.example.myapplication.expense.data.local.dao.ProcessedNotificationEventDao
 import com.example.myapplication.expense.data.local.dao.TransactionDao
 import com.example.myapplication.expense.data.local.entity.MerchantMappingEntity
+import com.example.myapplication.expense.data.local.entity.MonthlyBudgetEntity
 import com.example.myapplication.expense.data.local.entity.ProcessedNotificationEventEntity
 import com.example.myapplication.expense.data.local.toDomain
 import com.example.myapplication.expense.data.local.toEntity
+import com.example.myapplication.expense.data.service.BudgetAlertNotifier
+import com.example.myapplication.expense.domain.model.BudgetAlertLevel
 import com.example.myapplication.expense.domain.model.CategorySource
 import com.example.myapplication.expense.domain.model.ExpenseCategory
 import com.example.myapplication.expense.domain.model.LedgerType
 import com.example.myapplication.expense.domain.model.MerchantMapping
+import com.example.myapplication.expense.domain.model.MonthlyBudget
 import com.example.myapplication.expense.domain.model.ParsedNotification
 import com.example.myapplication.expense.domain.model.Transaction
 import com.example.myapplication.expense.domain.model.TransactionDirection
 import com.example.myapplication.expense.domain.model.TransactionOrigin
+import com.example.myapplication.expense.domain.usecase.BudgetNotificationAction
+import com.example.myapplication.expense.domain.usecase.EvaluateMonthlyBudgetUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,6 +44,11 @@ interface ExpenseRepository {
         startInclusiveUtcMs: Long,
         endExclusiveUtcMs: Long,
     ): Flow<List<Transaction>>
+
+    fun observeMonthlyBudgets(
+        ledger: LedgerType,
+        yearMonth: String,
+    ): Flow<List<MonthlyBudget>>
 
     suspend fun getTransactionById(id: String): Transaction?
     suspend fun findMerchantMapping(ledger: LedgerType, merchantKey: String): MerchantMapping?
@@ -57,6 +71,19 @@ interface ExpenseRepository {
     ): Boolean
 
     suspend fun deleteTransaction(id: String): Boolean
+    suspend fun upsertMonthlyBudget(
+        ledger: LedgerType,
+        yearMonth: String,
+        category: ExpenseCategory,
+        limitVnd: Long,
+    ): MonthlyBudget
+
+    suspend fun removeMonthlyBudget(
+        ledger: LedgerType,
+        yearMonth: String,
+        category: ExpenseCategory,
+    ): Boolean
+
     suspend fun resetDemoLedger()
 }
 
@@ -66,6 +93,9 @@ open class LocalExpenseRepository @Inject constructor(
     protected val transactionDao: TransactionDao,
     protected val processedEventDao: ProcessedNotificationEventDao,
     protected val merchantMappingDao: MerchantMappingDao,
+    protected val monthlyBudgetDao: MonthlyBudgetDao,
+    protected val budgetEvaluator: EvaluateMonthlyBudgetUseCase,
+    protected val budgetAlertNotifier: BudgetAlertNotifier,
 ) : ExpenseRepository {
 
     override fun observeTransactions(ledger: LedgerType): Flow<List<Transaction>> =
@@ -80,6 +110,13 @@ open class LocalExpenseRepository @Inject constructor(
         startInclusiveUtcMs = startInclusiveUtcMs,
         endExclusiveUtcMs = endExclusiveUtcMs,
     ).map { list -> list.map { it.toDomain() } }
+
+    override fun observeMonthlyBudgets(
+        ledger: LedgerType,
+        yearMonth: String,
+    ): Flow<List<MonthlyBudget>> = monthlyBudgetDao
+        .observeByLedgerAndMonth(ledger, yearMonth)
+        .map { list -> list.map { it.toDomain() } }
 
     override suspend fun getTransactionById(id: String): Transaction? =
         transactionDao.findById(id)?.toDomain()
@@ -110,25 +147,58 @@ open class LocalExpenseRepository @Inject constructor(
                 merchantKey = parsed.merchantKey,
                 category = category,
                 categorySource = categorySource,
+            ),
+        )
+        val pendingActions = mutableListOf<BudgetNotificationAction>()
+        val inserted = database.withTransaction {
+            val insertedRow = processedEventDao.insertIgnore(
+                ProcessedNotificationEventEntity(
+                    ledger = candidate.ledger,
+                    sourceId = parsed.sourceId,
+                    eventFingerprint = parsed.eventFingerprint,
+                    processedAt = processedAt,
+                ),
             )
-        )
-        val inserted = recordNotificationAtomically(
-            transaction = candidate,
-            sourceId = parsed.sourceId,
-            eventFingerprint = parsed.eventFingerprint,
-            processedAt = processedAt,
-        )
+            if (insertedRow == -1L) {
+                false
+            } else {
+                transactionDao.insert(candidate.toEntity())
+                if (candidate.direction == TransactionDirection.EXPENSE && candidate.category.isDefinedExpense) {
+                    val ym = PeriodBoundsCalculator.yearMonthKeyForEpochMs(candidate.occurredAt)
+                    recomputeAffectedBudgetsInTx(
+                        ledger = candidate.ledger,
+                        targets = setOf(ym to candidate.category),
+                        outActions = pendingActions,
+                    )
+                }
+                true
+            }
+        }
+        pendingActions.forEach(budgetAlertNotifier::dispatch)
         return if (inserted) IngestionResult.Inserted(candidate) else IngestionResult.Duplicate
     }
 
     override suspend fun insertManualTransaction(transaction: Transaction): Transaction {
         val normalized = normalizeDirectionAndCategory(transaction)
-        transactionDao.insert(normalized.toEntity())
+        val pendingActions = mutableListOf<BudgetNotificationAction>()
+        database.withTransaction {
+            transactionDao.insert(normalized.toEntity())
+            if (normalized.direction == TransactionDirection.EXPENSE && normalized.category.isDefinedExpense) {
+                val ym = PeriodBoundsCalculator.yearMonthKeyForEpochMs(normalized.occurredAt)
+                recomputeAffectedBudgetsInTx(
+                    ledger = normalized.ledger,
+                    targets = setOf(ym to normalized.category),
+                    outActions = pendingActions,
+                )
+            }
+        }
+        pendingActions.forEach(budgetAlertNotifier::dispatch)
         return normalized
     }
 
     override suspend fun updateManualTransaction(transaction: Transaction): Transaction {
-        return database.withTransaction {
+        val pendingActions = mutableListOf<BudgetNotificationAction>()
+        val updated = database.withTransaction {
             val existing = transactionDao.findById(transaction.id)
                 ?: throw IllegalArgumentException("Transaction not found: ${transaction.id}")
             val normalized = normalizeDirectionAndCategory(transaction).copy(
@@ -152,17 +222,27 @@ open class LocalExpenseRepository @Inject constructor(
                         merchantKey = key,
                         category = normalized.category,
                         updatedAt = System.currentTimeMillis(),
-                    )
+                    ),
                 )
             }
+
+            // Recompute both old and new (yearMonth, category) pairs atomically (BR-12, A9).
+            val affected = linkedSetOf<Pair<String, ExpenseCategory>>()
+            if (existing.direction == TransactionDirection.EXPENSE && existing.category.isDefinedExpense) {
+                affected.add(PeriodBoundsCalculator.yearMonthKeyForEpochMs(existing.occurredAt) to existing.category)
+            }
+            if (normalized.direction == TransactionDirection.EXPENSE && normalized.category.isDefinedExpense) {
+                affected.add(PeriodBoundsCalculator.yearMonthKeyForEpochMs(normalized.occurredAt) to normalized.category)
+            }
+            recomputeAffectedBudgetsInTx(
+                ledger = normalized.ledger,
+                targets = affected,
+                outActions = pendingActions,
+            )
             normalized
         }
-    }
-
-    override suspend fun deleteTransaction(id: String): Boolean {
-        // Keep processed_notification_events entry intact so replayed notifications
-        // do not recreate a user-deleted transaction (data-model.md).
-        return transactionDao.deleteById(id) > 0
+        pendingActions.forEach(budgetAlertNotifier::dispatch)
+        return updated
     }
 
     override suspend fun applyAiClassificationIfUnchanged(
@@ -172,14 +252,99 @@ open class LocalExpenseRepository @Inject constructor(
         expectedEditVersion: Int,
     ): Boolean {
         if (ledger != LedgerType.LIVE || !category.isDefinedExpense) return false
-        return transactionDao.applyAiCategoryIfUnchanged(
-            transactionId = transactionId,
-            ledger = ledger,
-            newCategory = category,
-            categorySource = CategorySource.AI,
-            expectedCurrentCategory = ExpenseCategory.UNCATEGORIZED,
-            expectedEditVersion = expectedEditVersion,
-        ) > 0
+        val pendingActions = mutableListOf<BudgetNotificationAction>()
+        val applied = database.withTransaction {
+            val existing = transactionDao.findById(transactionId) ?: return@withTransaction false
+            val count = transactionDao.applyAiCategoryIfUnchanged(
+                transactionId = transactionId,
+                ledger = ledger,
+                newCategory = category,
+                categorySource = CategorySource.AI,
+                expectedCurrentCategory = ExpenseCategory.UNCATEGORIZED,
+                expectedEditVersion = expectedEditVersion,
+            )
+            if (count > 0) {
+                val ym = PeriodBoundsCalculator.yearMonthKeyForEpochMs(existing.occurredAt)
+                recomputeAffectedBudgetsInTx(
+                    ledger = ledger,
+                    targets = setOf(ym to category),
+                    outActions = pendingActions,
+                )
+                true
+            } else {
+                false
+            }
+        }
+        pendingActions.forEach(budgetAlertNotifier::dispatch)
+        return applied
+    }
+
+    override suspend fun deleteTransaction(id: String): Boolean {
+        val pendingActions = mutableListOf<BudgetNotificationAction>()
+        val deleted = database.withTransaction {
+            val existing = transactionDao.findById(id) ?: return@withTransaction false
+            // Keep processed_notification_events entry intact so replayed notifications
+            // do not recreate a user-deleted transaction (data-model.md).
+            val removed = transactionDao.deleteById(id) > 0
+            if (removed && existing.direction == TransactionDirection.EXPENSE && existing.category.isDefinedExpense) {
+                val ym = PeriodBoundsCalculator.yearMonthKeyForEpochMs(existing.occurredAt)
+                recomputeAffectedBudgetsInTx(
+                    ledger = existing.ledger,
+                    targets = setOf(ym to existing.category),
+                    outActions = pendingActions,
+                )
+            }
+            removed
+        }
+        pendingActions.forEach(budgetAlertNotifier::dispatch)
+        return deleted
+    }
+
+    override suspend fun upsertMonthlyBudget(
+        ledger: LedgerType,
+        yearMonth: String,
+        category: ExpenseCategory,
+        limitVnd: Long,
+    ): MonthlyBudget {
+        val ymParsed = YearMonth.parse(yearMonth)
+        require(budgetEvaluator.isMonthEditable(ymParsed)) {
+            "Chỉ cho phép đặt hạn mức cho tháng hiện tại và các tháng tương lai (BR-09)."
+        }
+        val pendingActions = mutableListOf<BudgetNotificationAction>()
+        val saved = database.withTransaction {
+            val existing = monthlyBudgetDao.find(ledger, yearMonth, category)
+            val initialLevel = existing?.alertLevel ?: BudgetAlertLevel.NORMAL
+            val baseBudget = MonthlyBudget(
+                ledger = ledger,
+                yearMonth = yearMonth,
+                category = category,
+                limitVnd = limitVnd,
+                alertLevel = initialLevel,
+            )
+            monthlyBudgetDao.upsert(baseBudget.toEntity())
+            recomputeAffectedBudgetsInTx(
+                ledger = ledger,
+                targets = setOf(yearMonth to category),
+                outActions = pendingActions,
+            )
+            monthlyBudgetDao.find(ledger, yearMonth, category)!!.toDomain()
+        }
+        pendingActions.forEach(budgetAlertNotifier::dispatch)
+        return saved
+    }
+
+    override suspend fun removeMonthlyBudget(
+        ledger: LedgerType,
+        yearMonth: String,
+        category: ExpenseCategory,
+    ): Boolean {
+        val removed = database.withTransaction {
+            monthlyBudgetDao.delete(ledger, yearMonth, category) > 0
+        }
+        if (removed && ledger == LedgerType.LIVE) {
+            budgetAlertNotifier.cancelForCategory(yearMonth, category)
+        }
+        return removed
     }
 
     override suspend fun resetDemoLedger() {
@@ -187,6 +352,45 @@ open class LocalExpenseRepository @Inject constructor(
             transactionDao.deleteAllByLedger(LedgerType.DEMO)
             processedEventDao.deleteAllByLedger(LedgerType.DEMO)
             merchantMappingDao.deleteAllByLedger(LedgerType.DEMO)
+            monthlyBudgetDao.deleteAllByLedger(LedgerType.DEMO)
+        }
+    }
+
+    private suspend fun recomputeAffectedBudgetsInTx(
+        ledger: LedgerType,
+        targets: Set<Pair<String, ExpenseCategory>>,
+        outActions: MutableList<BudgetNotificationAction>,
+    ) {
+        if (targets.isEmpty()) return
+        val currentVietnamMonth = PeriodBoundsCalculator.currentVietnamYearMonth().toString()
+
+        for ((yearMonth, category) in targets) {
+            val budgetEntity = monthlyBudgetDao.find(ledger, yearMonth, category) ?: continue
+            val range = PeriodBoundsCalculator.forMonth(YearMonth.parse(yearMonth))
+            val amounts = transactionDao.listExpenseAmountsForCategoryInRange(
+                ledger = ledger,
+                category = category,
+                startInclusiveUtcMs = range.startInclusiveUtcMs,
+                endExclusiveUtcMs = range.endExclusiveUtcMs,
+            )
+            var spent = 0L
+            for (amt in amounts) {
+                spent = Math.addExact(spent, amt)
+            }
+            val transition = budgetEvaluator.evaluateTransition(
+                budget = budgetEntity.toDomain(),
+                spentVnd = spent,
+                currentVietnamYearMonth = currentVietnamMonth,
+            )
+            if (transition.newLevel != budgetEntity.alertLevel) {
+                monthlyBudgetDao.updateAlertLevel(
+                    ledger = ledger,
+                    yearMonth = yearMonth,
+                    category = category,
+                    alertLevel = transition.newLevel,
+                )
+            }
+            transition.notificationAction?.let(outActions::add)
         }
     }
 
@@ -203,30 +407,6 @@ open class LocalExpenseRepository @Inject constructor(
                     transaction.category
                 }
                 transaction.copy(category = safeCategory)
-            }
-        }
-    }
-
-    protected suspend fun recordNotificationAtomically(
-        transaction: Transaction,
-        sourceId: String,
-        eventFingerprint: String,
-        processedAt: Long,
-    ): Boolean {
-        return database.withTransaction {
-            val insertedRow = processedEventDao.insertIgnore(
-                ProcessedNotificationEventEntity(
-                    ledger = transaction.ledger,
-                    sourceId = sourceId,
-                    eventFingerprint = eventFingerprint,
-                    processedAt = processedAt,
-                )
-            )
-            if (insertedRow == -1L) {
-                false
-            } else {
-                transactionDao.insert(transaction.toEntity())
-                true
             }
         }
     }

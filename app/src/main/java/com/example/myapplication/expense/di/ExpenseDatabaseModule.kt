@@ -6,6 +6,7 @@ import com.example.myapplication.expense.data.local.ExpenseDatabase
 import com.example.myapplication.expense.data.local.ExpenseSettingsStore
 import com.example.myapplication.expense.data.local.SharedPrefsExpenseSettingsStore
 import com.example.myapplication.expense.data.local.dao.MerchantMappingDao
+import com.example.myapplication.expense.data.local.dao.MonthlyBudgetDao
 import com.example.myapplication.expense.data.local.dao.ProcessedNotificationEventDao
 import com.example.myapplication.expense.data.local.dao.TransactionDao
 import com.example.myapplication.expense.data.repository.ExpenseRepository
@@ -30,7 +31,9 @@ object ExpenseDatabaseModule {
         context,
         ExpenseDatabase::class.java,
         ExpenseDatabase.DATABASE_NAME,
-    ).build()
+    )
+        .addMigrations(ExpenseDatabase.MIGRATION_1_2)
+        .build()
 
     @Provides
     fun provideTransactionDao(database: ExpenseDatabase): TransactionDao =
@@ -44,6 +47,10 @@ object ExpenseDatabaseModule {
     @Provides
     fun provideMerchantMappingDao(database: ExpenseDatabase): MerchantMappingDao =
         database.merchantMappingDao()
+
+    @Provides
+    fun provideMonthlyBudgetDao(database: ExpenseDatabase): MonthlyBudgetDao =
+        database.monthlyBudgetDao()
 
     @Provides
     @Singleton
