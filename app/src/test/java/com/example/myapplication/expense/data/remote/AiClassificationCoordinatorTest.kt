@@ -13,6 +13,13 @@ import com.example.myapplication.expense.domain.model.ParsedNotification
 import com.example.myapplication.expense.domain.model.Transaction
 import com.example.myapplication.expense.domain.model.TransactionDirection
 import com.example.myapplication.expense.domain.model.TransactionOrigin
+import com.example.myapplication.expense.di.ExpenseNetworkModule
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -149,6 +156,28 @@ class AiClassificationCoordinatorTest {
     }
 
     @Test
+    fun retrofitSendsOnlyCleanDescriptionAndRejectsUnsafeInput() = kotlinx.coroutines.runBlocking {
+        val bodies = mutableListOf<String>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val buffer = Buffer()
+            request.body!!.writeTo(buffer)
+            bodies.add(buffer.readUtf8())
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK")
+                .body("""{"category":"STUDY"}""".toResponseBody("application/json".toMediaType()))
+                .build()
+        }.build()
+        val api = ExpenseNetworkModule.provideClassifyApiService(client, ExpenseNetworkModule.provideJson())
+        val tx = sampleUncategorizedTx(description = "Mua sách. SD 500,000 VND")
+        val coordinator = AiClassificationCoordinator(FakeSettingsStore(true), FakeRepo(tx), api)
+        assertFalse(coordinator.classifySingleNow(tx.copy(description = "Email user@example.com")))
+        assertFalse(coordinator.classifySingleNow(tx.copy(description = "Mua hàng 45.000đ")))
+        assertTrue(coordinator.classifySingleNow(tx))
+        assertEquals(listOf("""{"description":"Mua sách"}"""), bodies)
+    }
+
+    @Test
     fun invalidatesInFlightResultWhenAiToggledOffAndBackOn() = runTest {
         val settings = FakeSettingsStore(enabled = true)
         val tx = sampleUncategorizedTx()
@@ -163,6 +192,25 @@ class AiClassificationCoordinatorTest {
 
         val coordinator = AiClassificationCoordinator(settings, repo, api)
         assertFalse(coordinator.classifySingleNow(tx))
+        assertEquals(ExpenseCategory.UNCATEGORIZED, repo.stored?.category)
+    }
+
+    @Test
+    fun networkFailureAndTimeoutKeepExpenseUncategorized() = runTest {
+        val tx = sampleUncategorizedTx()
+        val repo = FakeRepo(tx)
+        var attempts = 0
+        val api = object : ClassifyApiService {
+            override suspend fun classify(request: ClassifyRequestDto): ClassifyResponseDto {
+                attempts++
+                if (attempts == 1) throw java.io.IOException("Offline")
+                kotlinx.coroutines.delay(AiClassificationCoordinator.REQUEST_TIMEOUT_MS + 1)
+                return ClassifyResponseDto("STUDY")
+            }
+        }
+        val coordinator = AiClassificationCoordinator(FakeSettingsStore(true), repo, api)
+        repeat(2) { assertFalse(coordinator.classifySingleNow(tx)) }
+        assertEquals(2, attempts)
         assertEquals(ExpenseCategory.UNCATEGORIZED, repo.stored?.category)
     }
 

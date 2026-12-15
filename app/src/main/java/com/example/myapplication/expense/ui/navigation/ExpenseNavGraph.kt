@@ -14,7 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -65,7 +65,9 @@ fun ExpenseNavGraph(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    var selectedCategoryFilter by remember { mutableStateOf<ExpenseCategory?>(null) }
+    var selectedCategoryFilter by rememberSaveable { mutableStateOf<ExpenseCategory?>(null) }
+    var periodStart by rememberSaveable { mutableStateOf(0L) }
+    var periodEnd by rememberSaveable { mutableStateOf(0L) }
 
     val showBottomBar = currentRoute in bottomTabs.map { it.route }
 
@@ -101,7 +103,9 @@ fun ExpenseNavGraph(
             composable(ExpenseRoutes.DASHBOARD) {
                 DashboardScreen(
                     budgetAlertsBanner = budgetAlertsBanner,
-                    onCategoryClick = { category ->
+                    onCategoryClick = { category, period ->
+                        periodStart = period.startInclusiveUtcMs
+                        periodEnd = period.endExclusiveUtcMs
                         selectedCategoryFilter = category
                         navController.navigate(ExpenseRoutes.LEDGER) {
                             launchSingleTop = true
@@ -112,6 +116,8 @@ fun ExpenseNavGraph(
             composable(ExpenseRoutes.LEDGER) {
                 TransactionLedgerScreen(
                     initialCategoryFilter = selectedCategoryFilter,
+                    period = periodStart until periodEnd,
+                    onClearFilter = { selectedCategoryFilter = null },
                     onAddClick = { navController.navigate(ExpenseRoutes.TRANSACTION_NEW) },
                     onTransactionClick = { tx ->
                         navController.navigate(ExpenseRoutes.editTransaction(tx.id))

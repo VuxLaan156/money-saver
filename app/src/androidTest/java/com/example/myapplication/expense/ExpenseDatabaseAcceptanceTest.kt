@@ -39,6 +39,7 @@ import kotlin.math.ceil
 @RunWith(AndroidJUnit4::class)
 class ExpenseDatabaseAcceptanceTest {
 
+    private val databaseName = "acceptance-${java.util.UUID.randomUUID()}.db"
     private lateinit var database: ExpenseDatabase
     private lateinit var repository: LocalExpenseRepository
     private lateinit var pipeline: NotificationIngestionPipeline
@@ -57,8 +58,7 @@ class ExpenseDatabaseAcceptanceTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        database = Room.inMemoryDatabaseBuilder(context, ExpenseDatabase::class.java)
-            .allowMainThreadQueries()
+        database = Room.databaseBuilder(context, ExpenseDatabase::class.java, databaseName)
             .build()
         repository = LocalExpenseRepository(
             database = database,
@@ -81,6 +81,44 @@ class ExpenseDatabaseAcceptanceTest {
     @After
     fun tearDown() {
         database.close()
+        ApplicationProvider.getApplicationContext<Context>().deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun migrationPreservesExistingLedgerAndAllowsBudgetCreation() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "migration-${java.util.UUID.randomUUID()}.db"
+        fun open() = Room.databaseBuilder(context, ExpenseDatabase::class.java, name)
+            .addMigrations(ExpenseDatabase.MIGRATION_1_2)
+            .build()
+
+        try {
+            // The v1 schema has the same ledger tables, without monthly_budgets.
+            val original = open()
+            try {
+                val db = original.openHelper.writableDatabase
+                db.execSQL("INSERT INTO merchant_mappings VALUES ('LIVE', 'cafe', 'STUDY', 123)")
+                db.execSQL("DROP TABLE monthly_budgets")
+                db.execSQL("DROP TABLE room_master_table")
+                db.version = 1
+            } finally {
+                original.close()
+            }
+            val upgraded = open()
+            try {
+                val mapping = upgraded.merchantMappingDao().find(LedgerType.LIVE, "cafe")
+                assertEquals(ExpenseCategory.STUDY, mapping?.category)
+                val budget = com.example.myapplication.expense.data.local.entity.MonthlyBudgetEntity(
+                    LedgerType.LIVE, "2026-12", ExpenseCategory.STUDY, 250_000, BudgetAlertLevel.NORMAL,
+                )
+                upgraded.monthlyBudgetDao().upsert(budget)
+                assertEquals(budget, upgraded.monthlyBudgetDao().find(budget.ledger, budget.yearMonth, budget.category))
+            } finally {
+                upgraded.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
     }
 
     @Test
@@ -97,6 +135,8 @@ class ExpenseDatabaseAcceptanceTest {
 
         val first = pipeline.process(vcbExpense)
         assertTrue(first is IngestionResult.Inserted)
+        database.close()
+        setUp()
         assertEquals(IngestionResult.Duplicate, pipeline.process(vcbExpense))
 
         val inserted = (first as IngestionResult.Inserted).transaction
@@ -166,6 +206,37 @@ class ExpenseDatabaseAcceptanceTest {
     }
 
     @Test
+    fun delayedExpenseUsesTransactionMonthAndMissingDateUsesReceiptMonth() = runBlocking {
+        val month = PeriodBoundsCalculator.currentVietnamYearMonth()
+        val start = month.atDay(1).atStartOfDay(PeriodBoundsCalculator.VIETNAM_ZONE)
+        val previous = month.minusMonths(1).toString()
+        val category = ExpenseCategory.FOOD_DINING
+        val live = LedgerType.LIVE
+        val budgets = database.monthlyBudgetDao()
+        budgets.upsert(com.example.myapplication.expense.data.local.entity.MonthlyBudgetEntity(
+            live, previous, category, 100_000, BudgetAlertLevel.NORMAL,
+        ))
+        repository.upsertMonthlyBudget(live, month.toString(), category, 100_000)
+        val timestamp = start.minusMinutes(1).format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm"))
+        val receipt = NotificationEnvelope(
+            ledger = live,
+            origin = TransactionOrigin.NOTIFICATION,
+            packageName = SupportedSources.VIETCOMBANK.packageName,
+            notificationKey = "delayed",
+            postedAtEpochMs = start.plusMinutes(1).toInstant().toEpochMilli(),
+            title = "VCB",
+            text = "SD TK 9999000011 -90,000 VND luc $timestamp. Ref VCB.101. Highlands Coffee",
+        )
+        assertTrue(pipeline.process(receipt) is IngestionResult.Inserted)
+        assertEquals(BudgetAlertLevel.NEAR, budgets.find(live, previous, category)?.alertLevel)
+        assertTrue(dispatchedActions.isEmpty())
+        val next = receipt.copy(notificationKey = "now", text = receipt.text.replace(" luc $timestamp", ""))
+        assertTrue(pipeline.process(next) is IngestionResult.Inserted)
+        assertEquals(BudgetAlertLevel.NEAR, budgets.find(live, month.toString(), category)?.alertLevel)
+        assertEquals(1, dispatchedActions.size)
+    }
+
+    @Test
     fun scenarioA7Sc002Latency100SequentialEventsP95Under2Seconds() = runBlocking {
         val latenciesMs = mutableListOf<Long>()
         val baseTime = System.currentTimeMillis()
@@ -196,6 +267,7 @@ class ExpenseDatabaseAcceptanceTest {
         val sorted = latenciesMs.sorted()
         val p95Index = (ceil(0.95 * sorted.size).toInt() - 1).coerceIn(0, sorted.lastIndex)
         val p95Ms = sorted[p95Index]
+        android.util.Log.i("MoneySaverQA", "SC-002 count=${sorted.size} p95=${p95Ms}ms")
         assertTrue("SC-002 P95 latency exceeded 2000ms: ${p95Ms}ms", p95Ms <= 2_000L)
     }
 }

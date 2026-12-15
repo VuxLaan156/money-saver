@@ -1,5 +1,14 @@
 package com.example.myapplication.expense.ui.budget
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,6 +56,14 @@ fun BudgetScreen(
     viewModel: BudgetViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val requestPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.refreshNotificationPermission()
+    }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshNotificationPermission()
+        onPauseOrDispose {}
+    }
     var editingCategory by remember { mutableStateOf<MonthlyBudgetStatus?>(null) }
 
     Column(
@@ -96,6 +113,17 @@ fun BudgetScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.tertiary,
             )
+            Row {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    TextButton(onClick = {
+                        requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }) { Text("Bật cảnh báo") }
+                }
+                TextButton(onClick = {
+                    val uri = Uri.parse("package:${context.packageName}")
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
+                }) { Text("Mở cài đặt ứng dụng") }
+            }
         }
 
         uiState.errorMessage?.let { err ->

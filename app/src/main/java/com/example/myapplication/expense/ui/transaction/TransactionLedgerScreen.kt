@@ -37,13 +37,15 @@ import com.example.myapplication.expense.ui.common.VndFormatter
 fun TransactionLedgerScreen(
     modifier: Modifier = Modifier,
     initialCategoryFilter: ExpenseCategory? = null,
+    period: LongRange = Long.MIN_VALUE..Long.MAX_VALUE,
+    onClearFilter: () -> Unit = {},
     onAddClick: () -> Unit = {},
     onTransactionClick: (Transaction) -> Unit = {},
     viewModel: TransactionLedgerViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val effectiveTransactions = if (initialCategoryFilter != null && uiState.selectedCategoryFilter == null) {
-        uiState.transactions.filter { it.category == initialCategoryFilter }
+    val effectiveTransactions = if (initialCategoryFilter != null) {
+        uiState.transactions.filter { it.category == initialCategoryFilter && it.occurredAt in period }
     } else {
         uiState.transactions
     }
@@ -77,10 +79,10 @@ fun TransactionLedgerScreen(
                     },
                     style = MaterialTheme.typography.headlineSmall,
                 )
-                val activeFilter = uiState.selectedCategoryFilter ?: initialCategoryFilter
+                val activeFilter = initialCategoryFilter
                 if (activeFilter != null) {
                     AssistChip(
-                        onClick = { viewModel.setCategoryFilter(null) },
+                        onClick = onClearFilter,
                         label = { Text(activeFilter.displayNameVi) },
                     )
                 }
