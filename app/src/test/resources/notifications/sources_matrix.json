@@ -6,35 +6,35 @@
       "sourceId": "VIETCOMBANK",
       "displayName": "Vietcombank",
       "packageName": "com.VCB",
-      "verified": true,
+      "verified": false,
       "fixtureFile": "vietcombank.json"
     },
     {
       "sourceId": "TECHCOMBANK",
       "displayName": "Techcombank",
       "packageName": "vn.com.techcombank.bb.app",
-      "verified": true,
+      "verified": false,
       "fixtureFile": "techcombank.json"
     },
     {
       "sourceId": "MB_BANK",
       "displayName": "MB Bank",
       "packageName": "com.mbmobile",
-      "verified": true,
+      "verified": false,
       "fixtureFile": "mbbank.json"
     },
     {
       "sourceId": "BIDV",
       "displayName": "BIDV",
       "packageName": "com.vnpay.bidv",
-      "verified": true,
+      "verified": false,
       "fixtureFile": "bidv.json"
     },
     {
       "sourceId": "MOMO",
       "displayName": "MoMo",
       "packageName": "com.mservice.momotransfer",
-      "verified": true,
+      "verified": false,
       "fixtureFile": "momo.json"
     }
   ],

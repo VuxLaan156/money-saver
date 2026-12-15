@@ -38,21 +38,21 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
     )
 
     private val signedAmountRegex = Regex(
-        """([+-])\s*(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:vnd|vnđ|đ|d)\b""",
+        """([+-])\s*(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE,
     )
 
     private val unsignedAmountRegex = Regex(
-        """(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:vnd|vnđ|đ)\b""",
+        """(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:vnd|vnđ|đ)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE,
     )
 
     private val balanceSegmentRegex = Regex(
-        """(?i)(?:so\s*du(?:\s*(?:kha\s*dung|tai\s*khoan|vi|hien\s*tai))?|số\s*dư(?:\s*(?:khả\s*dụng|tài\s*khoản|ví|hiện\s*tại))?|sd)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)\b""",
+        """(?i)(?:so\s*du(?:\s*(?:kha\s*dung|tai\s*khoan|vi|hien\s*tai))?|số\s*dư(?:\s*(?:khả\s*dụng|tài\s*khoản|ví|hiện\s*tại))?|sd)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
     )
 
     override fun parse(envelope: NotificationEnvelope): ParsedNotification? {
-        val source = SupportedSources.findVerifiedByPackage(envelope.packageName) ?: return null
+        val source = SupportedSources.byPackage[envelope.packageName] ?: return null
         val combinedRaw = "${envelope.title} ${envelope.text}".trim()
         if (combinedRaw.isBlank()) return null
 
@@ -193,7 +193,7 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
 
     private fun extractBankDescription(rawText: String, amountToken: String): String {
         val explicitContentRegex = Regex(
-            """(?i)(?:noi\s*dung|nội\s*dung|nd)\s*[:.]\s*([^|]+)""",
+            """(?i)(?<![\p{L}\p{N}])(?:noi\s*dung|nội\s*dung|nd)\s*[:.]\s*([^|]+)""",
         )
         explicitContentRegex.find(rawText)?.let { match ->
             return NotificationTimestampParser.stripTimestampTokens(match.groupValues[1])

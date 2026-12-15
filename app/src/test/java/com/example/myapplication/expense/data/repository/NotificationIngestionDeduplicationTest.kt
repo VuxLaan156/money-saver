@@ -99,7 +99,7 @@ class NotificationIngestionDeduplicationTest {
             transactions.value.size < before
         }
 
-        override suspend fun resetDemoLedger() = mutex.withLock {
+        override suspend fun resetDemoLedger(): Unit = mutex.withLock {
             transactions.value = transactions.value.filterNot { it.ledger == LedgerType.DEMO }
             processedKeys.removeAll { it.first == LedgerType.DEMO }
             mappings.keys.removeAll { it.first == LedgerType.DEMO }

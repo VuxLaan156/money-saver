@@ -5,7 +5,7 @@ import java.text.Normalizer
 object NotificationTextSanitizer {
 
     private val balanceClauseRegex = Regex(
-        """(?i)(?:so\s*du(?:\s*(?:kha\s*dung|tai\s*khoan|vi|hien\s*tai))?|số\s*dư(?:\s*(?:khả\s*dụng|tài\s*khoản|ví|hiện\s*tại))?|sd)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)\b""",
+        """(?i)(?:so\s*du(?:\s*(?:kha\s*dung|tai\s*khoan|vi|hien\s*tai))?|số\s*dư(?:\s*(?:khả\s*dụng|tài\s*khoản|ví|hiện\s*tại))?|sd)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
     )
     private val accountClauseRegex = Regex(
         """(?i)(?:sd\s*tk|tk|tai\s*khoan|tài\s*khoản)\s*[:.]?\s*[a-z0-9*]{4,24}\b""",
@@ -17,7 +17,7 @@ object NotificationTextSanitizer {
     private val phoneRegex = Regex("""(?<!\d)(?:\+84|0)\d{9,10}(?!\d)""")
     private val longNumberRegex = Regex("""(?<!\d)\d{8,}(?!\d)""")
     private val leadingPrefixRegex = Regex(
-        """(?i)^(?:noi\s*dung|nội\s*dung|nd|loi\s*nhan|lời\s*nhắn|tai|tại|cho|tu|từ)\s*[:\-]?\s*""",
+        """(?i)^(?:noi\s*dung|nội\s*dung|nd|loi\s*nhan|lời\s*nhắn|tai|tại|cho|tu|từ)(?![\p{L}\p{N}])\s*[:\-]?\s*""",
     )
     private val multiSpaceRegex = Regex("""\s+""")
 
@@ -93,7 +93,7 @@ object NotificationTextSanitizer {
 
     fun isSafeForAiClassification(sanitizedDescription: String): Boolean {
         if (sanitizedDescription.isBlank() || sanitizedDescription.length > 160) return false
-        if (phoneRegex.containsMatchIn(sanitizedDescription)) return false
+        if (sanitizedDescription.any { it.isDigit() || it == '@' }) return false
         if (longNumberRegex.containsMatchIn(sanitizedDescription)) return false
         if (balanceClauseRegex.containsMatchIn(sanitizedDescription)) return false
         val normalized = normalizeAscii(sanitizedDescription)
