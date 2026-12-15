@@ -12,31 +12,31 @@ object SupportedSources {
         sourceId = "VIETCOMBANK",
         displayName = "Vietcombank",
         packageName = "com.VCB",
-        verified = true,
+        verified = false,
     )
     val TECHCOMBANK = SupportedSource(
         sourceId = "TECHCOMBANK",
         displayName = "Techcombank",
         packageName = "vn.com.techcombank.bb.app",
-        verified = true,
+        verified = false,
     )
     val MB_BANK = SupportedSource(
         sourceId = "MB_BANK",
         displayName = "MB Bank",
         packageName = "com.mbmobile",
-        verified = true,
+        verified = false,
     )
     val BIDV = SupportedSource(
         sourceId = "BIDV",
         displayName = "BIDV",
         packageName = "com.vnpay.bidv",
-        verified = true,
+        verified = false,
     )
     val MOMO = SupportedSource(
         sourceId = "MOMO",
         displayName = "MoMo",
         packageName = "com.mservice.momotransfer",
-        verified = true,
+        verified = false,
     )
 
     val all: List<SupportedSource> = listOf(
@@ -46,6 +46,8 @@ object SupportedSources {
         BIDV,
         MOMO,
     )
+
+    val byPackage = all.associateBy { it.packageName }
 
     val verifiedByPackage: Map<String, SupportedSource> =
         all.filter { it.verified }.associateBy { it.packageName }

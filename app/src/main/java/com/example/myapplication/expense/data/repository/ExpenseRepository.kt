@@ -212,6 +212,7 @@ open class LocalExpenseRepository @Inject constructor(
             transactionDao.update(normalized.toEntity())
             val key = normalized.merchantKey
             if (normalized.direction == TransactionDirection.EXPENSE &&
+                existing.category != normalized.category &&
                 !key.isNullOrBlank() &&
                 normalized.category.isDefinedExpense
             ) {

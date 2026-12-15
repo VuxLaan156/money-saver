@@ -46,9 +46,11 @@ def create_app(
         },
     )
     async def classify_expense(request: Request) -> JSONResponse:
-        raw_body = await request.body()
-        if len(raw_body) > max_body_bytes:
-            return JSONResponse(status_code=413, content={"detail": "Payload too large"})
+        raw_body = bytearray()
+        async for chunk in request.stream():
+            if len(raw_body) + len(chunk) > max_body_bytes:
+                return JSONResponse(status_code=413, content={"detail": "Payload too large"})
+            raw_body.extend(chunk)
 
         client_key = request.client.host if request.client else "unknown"
         if not active_limiter.allow(client_key):
