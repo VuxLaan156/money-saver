@@ -115,14 +115,14 @@ class TransactionEditorViewModel @Inject constructor(
             state.category
         }
 
+        val merchantKey = if (state.direction == TransactionDirection.EXPENSE) {
+            NotificationTextSanitizer.extractReliableMerchantKey(cleanDescription)
+        } else {
+            null
+        }
         viewModelScope.launch {
             val existing = state.existingTransaction
             if (existing == null) {
-                val merchantKey = if (state.direction == TransactionDirection.EXPENSE) {
-                    NotificationTextSanitizer.extractReliableMerchantKey(cleanDescription)
-                } else {
-                    null
-                }
                 val newTx = Transaction(
                     ledger = settingsStore.currentLedger(),
                     origin = TransactionOrigin.MANUAL,
@@ -147,12 +147,7 @@ class TransactionEditorViewModel @Inject constructor(
                     amountVnd = parsedAmount,
                     occurredAt = state.occurredAt,
                     description = cleanDescription,
-                    merchantKey = existing.merchantKey
-                        ?: if (state.direction == TransactionDirection.EXPENSE) {
-                            NotificationTextSanitizer.extractReliableMerchantKey(cleanDescription)
-                        } else {
-                            null
-                        },
+                    merchantKey = merchantKey,
                     category = resolvedCategory,
                 )
                 repository.updateManualTransaction(updated)
@@ -171,8 +166,9 @@ class TransactionEditorViewModel @Inject constructor(
 
     companion object {
         fun parsePositiveVndInteger(input: String): Long? {
-            val trimmed = input.trim().replace(".", "").replace(",", "").replace(" ", "")
-            if (trimmed.isEmpty() || !trimmed.all { it.isDigit() }) return null
+            val value = input.trim()
+            if (!Regex("""[0-9]+|[0-9]{1,3}([., ])[0-9]{3}(?:\1[0-9]{3})*""").matches(value)) return null
+            val trimmed = value.filter { it.isDigit() }
             val amount = trimmed.toLongOrNull() ?: return null
             return amount.takeIf { it > 0L }
         }

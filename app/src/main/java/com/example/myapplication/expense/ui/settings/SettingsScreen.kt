@@ -125,7 +125,7 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = "Nguồn thông báo hỗ trợ (MVP)",
+                    text = "Nguồn thông báo",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 uiState.supportedSources.forEach { source ->
@@ -135,7 +135,7 @@ fun SettingsScreen(
                     ) {
                         Text(text = source.displayName, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            text = if (source.verified) "Đã kích hoạt" else "Chưa bật",
+                            text = if (source.verified) "Đã kích hoạt" else "Chờ xác minh",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
