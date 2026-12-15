@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -34,7 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -101,7 +101,7 @@ fun AppBottomNavigation(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = if (MoneySaverTheme.colors.isDark) 0.dp else 8.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(modifier = Modifier.navigationBarsPadding()) {
             HorizontalDivider(
@@ -133,19 +133,19 @@ fun AppBottomNavigation(
                 ) {
                     Surface(
                         onClick = onAddClick,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(4.dp),
                         color = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shadowElevation = 4.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier
-                            .size(50.dp)
+                            .size(width = 48.dp, height = 42.dp)
                             .semantics { contentDescription = "Thêm giao dịch thủ công" },
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = "Thêm giao dịch",
-                                modifier = Modifier.size(28.dp),
+                                modifier = Modifier.size(24.dp),
                             )
                         }
                     }
@@ -180,34 +180,31 @@ private fun BottomNavTabButton(
     Column(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
-            .clip(RoundedCornerShape(14.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.Tab,
                 onClick = onClick,
             )
-            .padding(vertical = 6.dp),
+            .padding(bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
             modifier = Modifier
-                .clip(CircleShape)
+                .width(28.dp)
+                .height(2.dp)
                 .background(
-                    if (selected) MaterialTheme.colorScheme.primaryContainer
-                    else androidx.compose.ui.graphics.Color.Transparent,
-                )
-                .padding(horizontal = 14.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                contentDescription = item.label,
-                tint = contentColor,
-                modifier = Modifier.size(22.dp),
-            )
-        }
+                    if (selected) MaterialTheme.colorScheme.primary
+                    else Color.Transparent,
+                ),
+        )
+        Icon(
+            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+            contentDescription = item.label,
+            tint = contentColor,
+            modifier = Modifier.size(22.dp),
+        )
         Text(
             text = item.label,
             style = MaterialTheme.typography.labelSmall.copy(

@@ -2,7 +2,9 @@ package com.example.myapplication.expense.ui.dashboard
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,20 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,7 +40,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -132,7 +128,6 @@ fun DashboardScreen(
 
         if (summary.transactionCount == 0) {
             MoneyEmptyState(
-                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                 title = "Chưa có dữ liệu trong ${summary.period.labelVi}",
                 subtitle = "Tổng thu, tổng chi và chênh lệch đang bằng 0 ₫. Nhấn nút thêm giao dịch hoặc bật Demo trong Cài đặt để trải nghiệm nhanh.",
                 actionLabel = "Thêm giao dịch",
@@ -293,32 +288,16 @@ private fun DashboardHeader(
                 if (isDemo) {
                     Surface(
                         onClick = onExitDemo,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RectangleShape,
                         color = MoneySaverTheme.colors.warningContainer,
+                        border = BorderStroke(1.dp, MoneySaverTheme.colors.warning.copy(alpha = 0.55f)),
                     ) {
-                        Row(
+                        Text(
+                            text = "DEMO · Thoát",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MoneySaverTheme.colors.warning,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Science,
-                                contentDescription = null,
-                                tint = MoneySaverTheme.colors.warning,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "DEMO · Thoát",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MoneySaverTheme.colors.warning,
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Thoát Demo",
-                                tint = MoneySaverTheme.colors.warning,
-                                modifier = Modifier.size(12.dp),
-                            )
-                        }
+                        )
                     }
                 }
             }
@@ -331,10 +310,10 @@ private fun DashboardHeader(
 
         Surface(
             onClick = onToggleHideAmounts,
-            shape = CircleShape,
+            shape = RoundedCornerShape(4.dp),
             color = MoneySaverTheme.colors.cardSurface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MoneySaverTheme.colors.border),
-            modifier = Modifier.size(48.dp),
+            border = BorderStroke(1.dp, MoneySaverTheme.colors.border),
+            modifier = Modifier.size(44.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
@@ -362,9 +341,9 @@ private fun PeriodSelectorRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RectangleShape,
             color = MoneySaverTheme.colors.cardSurface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MoneySaverTheme.colors.border),
+            border = BorderStroke(1.dp, MoneySaverTheme.colors.border),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
@@ -400,23 +379,22 @@ private fun PeriodSelectorRow(
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MoneySaverTheme.colors.subtleSurface,
-            modifier = Modifier.padding(start = 8.dp),
+        Row(
+            modifier = Modifier
+                .padding(start = 8.dp)
+                .border(BorderStroke(1.dp, MoneySaverTheme.colors.border))
+                .background(MoneySaverTheme.colors.cardSurface),
         ) {
-            Row(modifier = Modifier.padding(4.dp)) {
-                GranularityTab(
-                    label = "Ngày",
-                    selected = granularity == PeriodGranularity.DAY,
-                    onClick = { onGranularityChange(PeriodGranularity.DAY) },
-                )
-                GranularityTab(
-                    label = "Tháng",
-                    selected = granularity == PeriodGranularity.MONTH,
-                    onClick = { onGranularityChange(PeriodGranularity.MONTH) },
-                )
-            }
+            GranularityTab(
+                label = "Ngày",
+                selected = granularity == PeriodGranularity.DAY,
+                onClick = { onGranularityChange(PeriodGranularity.DAY) },
+            )
+            GranularityTab(
+                label = "Tháng",
+                selected = granularity == PeriodGranularity.MONTH,
+                onClick = { onGranularityChange(PeriodGranularity.MONTH) },
+            )
         }
     }
 }
@@ -429,10 +407,9 @@ private fun GranularityTab(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) MoneySaverTheme.colors.cardSurface else androidx.compose.ui.graphics.Color.Transparent)
+            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -440,7 +417,7 @@ private fun GranularityTab(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             ),
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -457,45 +434,26 @@ private fun DashboardBudgetOverviewCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AccountBalanceWallet,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Column {
-                    Text(
-                        text = "Ngân sách tháng",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = if (overview.configuredCount > 0) {
-                            "${overview.configuredCount} danh mục đang theo dõi"
-                        } else {
-                            "Chưa thiết lập hạn mức tháng"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Column {
+                Text(
+                    text = "Ngân sách tháng",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (overview.configuredCount > 0) {
+                        "${overview.configuredCount} danh mục đang theo dõi"
+                    } else {
+                        "Chưa thiết lập hạn mức tháng"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "Xem ngân sách",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(
+                text = "Chi tiết",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary,
             )
         }
 
@@ -538,15 +496,13 @@ private fun DashboardBudgetOverviewCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .height(6.dp)
                     .background(MoneySaverTheme.colors.subtleSurface),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(animatedRatio)
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .height(6.dp)
                         .background(barColor),
                 )
             }
@@ -555,7 +511,7 @@ private fun DashboardBudgetOverviewCard(
                 Spacer(modifier = Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     overview.alerts.take(3).forEach { alert ->
-                        val (icon, bg, fg) = alertBadgeStyle(alert.alertLevel)
+                        val (bg, fg) = alertBadgeStyle(alert.alertLevel)
                         val detail = when (alert.alertLevel) {
                             BudgetAlertLevel.NEAR ->
                                 "${alert.category.displayNameVi}: sắp chạm (còn ${VndFormatter.formatAmount(alert.remainingVnd ?: 0L, hideAmounts)})"
@@ -566,7 +522,6 @@ private fun DashboardBudgetOverviewCard(
                             BudgetAlertLevel.NORMAL -> ""
                         }
                         BudgetAlertBadge(
-                            icon = icon,
                             text = detail,
                             background = bg,
                             contentColor = fg,
@@ -589,18 +544,15 @@ private fun CategoryBreakdownRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 56.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (highlighted) spec.containerColor(MoneySaverTheme.colors.isDark) else androidx.compose.ui.graphics.Color.Transparent)
+            .defaultMinSize(minHeight = 54.dp)
+            .background(if (highlighted) spec.containerColor(MoneySaverTheme.colors.isDark) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CategoryIconBadge(
             category = item.category,
-            size = 40.dp,
-            iconSize = 20.dp,
-            cornerRadius = 12.dp,
+            size = 38.dp,
         )
         Spacer(modifier = Modifier.width(12.dp))
         Column(
@@ -625,13 +577,6 @@ private fun CategoryBreakdownRow(
             text = VndFormatter.formatAmount(item.totalVnd, hideAmounts),
             style = MaterialTheme.typography.titleSmall.tabular,
             color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
         )
     }
 }

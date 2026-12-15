@@ -11,14 +11,17 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,11 +34,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,7 +53,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -117,32 +116,22 @@ fun BudgetScreen(
                 )
                 if (uiState.activeLedger == LedgerType.DEMO) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RectangleShape,
                         color = MoneySaverTheme.colors.warningContainer,
+                        border = BorderStroke(1.dp, MoneySaverTheme.colors.warning.copy(alpha = 0.55f)),
                     ) {
-                        Row(
+                        Text(
+                            text = "DEMO",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MoneySaverTheme.colors.warning,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Science,
-                                contentDescription = null,
-                                tint = MoneySaverTheme.colors.warning,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "DEMO",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MoneySaverTheme.colors.warning,
-                            )
-                        }
+                        )
                     }
                 }
             }
 
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RectangleShape,
                 color = MoneySaverTheme.colors.cardSurface,
                 border = BorderStroke(1.dp, MoneySaverTheme.colors.border),
             ) {
@@ -184,58 +173,50 @@ fun BudgetScreen(
 
         // Past month read-only notice
         if (!uiState.isEditableMonth) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MoneySaverTheme.colors.subtleSurface,
-                modifier = Modifier.fillMaxWidth(),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .background(MoneySaverTheme.colors.subtleSurface),
             ) {
-                Row(
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(MoneySaverTheme.colors.border),
+                )
+                Text(
+                    text = "Đang xem lại tháng cũ (chỉ đọc; cảnh báo hệ thống không phát cho kỳ cũ).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.History,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = "Đang xem lại tháng cũ (chỉ đọc; cảnh báo hệ thống không phát cho kỳ cũ).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                )
             }
         }
 
         // Notification permission banner
         if (uiState.activeLedger == LedgerType.LIVE && !uiState.canPostSystemNotifications) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MoneySaverTheme.colors.warningContainer,
-                modifier = Modifier.fillMaxWidth(),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .background(MoneySaverTheme.colors.warningContainer),
             ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(MoneySaverTheme.colors.warning),
+                )
                 Column(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.NotificationsActive,
-                            contentDescription = null,
-                            tint = MoneySaverTheme.colors.warning,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = "Thông báo cảnh báo ngân sách đang tắt",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                    Text(
+                        text = "Thông báo cảnh báo ngân sách đang tắt",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MoneySaverTheme.colors.warning,
+                    )
                     Text(
                         text = "Cảnh báo vẫn hiển thị trong ứng dụng. Bật quyền thông báo để nhận nhắc nhở khi chạm ngưỡng 80% hoặc 100%.",
                         style = MaterialTheme.typography.bodySmall,
@@ -247,7 +228,7 @@ fun BudgetScreen(
                                 onClick = {
                                     requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(4.dp),
                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                             ) {
                                 Text("Bật cảnh báo")
@@ -258,7 +239,7 @@ fun BudgetScreen(
                                 val uri = Uri.parse("package:${context.packageName}")
                                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(4.dp),
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         ) {
                             Text("Mở cài đặt")
@@ -315,45 +296,25 @@ fun BudgetScreen(
 private fun BudgetHeaderSummaryCard(uiState: BudgetUiState) {
     val colors = MoneySaverTheme.colors
     FinancialSurfaceCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.AccountBalanceWallet,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (uiState.configuredCount > 0) {
-                        "Tổng ngân sách tháng"
-                    } else {
-                        "Chưa đặt hạn mức tháng này"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = if (uiState.configuredCount > 0) {
-                        "Đang theo dõi ${uiState.configuredCount} danh mục"
-                    } else {
-                        "Chạm \"Đặt hạn mức\" ở từng danh mục để kiểm soát chi tiêu"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = if (uiState.configuredCount > 0) {
+                    "Tổng ngân sách tháng"
+                } else {
+                    "Chưa đặt hạn mức tháng này"
+                },
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = if (uiState.configuredCount > 0) {
+                    "Đang theo dõi ${uiState.configuredCount} danh mục"
+                } else {
+                    "Chạm \"Đặt hạn mức\" ở từng danh mục để kiểm soát chi tiêu"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         if (uiState.configuredCount > 0 && uiState.totalConfiguredBudgetVnd > 0L) {
@@ -394,15 +355,13 @@ private fun BudgetHeaderSummaryCard(uiState: BudgetUiState) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(5.dp))
+                    .height(8.dp)
                     .background(colors.subtleSurface),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(animatedRatio)
-                        .height(10.dp)
-                        .clip(RoundedCornerShape(5.dp))
+                        .height(8.dp)
                         .background(barColor),
                 )
             }
@@ -437,13 +396,13 @@ private fun BudgetHeaderSummaryCard(uiState: BudgetUiState) {
 private fun BudgetMetricPill(
     label: String,
     value: String,
-    valueColor: androidx.compose.ui.graphics.Color,
+    valueColor: Color,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(MoneySaverTheme.colors.subtleSurface.copy(alpha = 0.65f))
+            .background(MoneySaverTheme.colors.subtleSurface)
+            .border(BorderStroke(1.dp, MoneySaverTheme.colors.border))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -476,6 +435,8 @@ private fun BudgetLimitBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        shape = RectangleShape,
+        containerColor = MoneySaverTheme.colors.cardSurface,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
@@ -532,7 +493,7 @@ private fun BudgetLimitBottomSheet(
                             localError = null
                         },
                         label = { Text(label) },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(4.dp),
                     )
                 }
             }
@@ -544,7 +505,7 @@ private fun BudgetLimitBottomSheet(
                 if (status.limitVnd != null) {
                     OutlinedButton(
                         onClick = onRemove,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(4.dp),
                         modifier = Modifier
                             .weight(0.9f)
                             .height(50.dp),
@@ -554,7 +515,7 @@ private fun BudgetLimitBottomSheet(
                 }
                 Button(
                     onClick = { onSave(input) },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(4.dp),
                     modifier = Modifier
                         .weight(1.2f)
                         .height(50.dp),
@@ -578,31 +539,31 @@ fun DashboardBudgetAlertsBanner(
     }
     if (alerts.isEmpty()) return
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MoneySaverTheme.colors.warningContainer,
+    val hasOver = alerts.any { it.alertLevel == BudgetAlertLevel.OVER }
+    val stripeColor = if (hasOver) MoneySaverTheme.colors.expense else MoneySaverTheme.colors.warning
+    val bgColor = if (hasOver) MoneySaverTheme.colors.expenseContainer else MoneySaverTheme.colors.warningContainer
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .background(bgColor),
     ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(stripeColor),
+        )
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.WarningAmber,
-                    contentDescription = null,
-                    tint = MoneySaverTheme.colors.warning,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = "Cảnh báo ngân sách tháng",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            Text(
+                text = "Cảnh báo ngân sách tháng",
+                style = MaterialTheme.typography.titleSmall,
+                color = stripeColor,
+            )
             alerts.forEach { status ->
                 val detail = when (status.alertLevel) {
                     BudgetAlertLevel.NEAR ->

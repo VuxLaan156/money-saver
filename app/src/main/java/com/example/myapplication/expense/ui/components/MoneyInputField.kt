@@ -107,7 +107,7 @@ fun HeroMoneyInputField(
             ),
             singleLine = true,
             isError = isError,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(4.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = MoneySaverTheme.colors.border,
