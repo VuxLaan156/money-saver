@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.expense.data.local.ExpenseSettingsStore
 import com.example.myapplication.expense.data.local.PeriodBoundsCalculator
+import com.example.myapplication.expense.data.local.UiPreferencesStore
 import com.example.myapplication.expense.data.repository.ExpenseRepository
 import com.example.myapplication.expense.data.service.BudgetAlertNotifier
 import com.example.myapplication.expense.domain.model.ExpenseCategory
@@ -28,7 +29,13 @@ data class BudgetUiState(
     val selectedMonth: YearMonth = PeriodBoundsCalculator.currentVietnamYearMonth(),
     val isEditableMonth: Boolean = true,
     val canPostSystemNotifications: Boolean = true,
+    val hideAmounts: Boolean = false,
     val items: List<MonthlyBudgetStatus> = emptyList(),
+    val configuredCount: Int = 0,
+    val totalConfiguredBudgetVnd: Long = 0L,
+    val totalSpentInConfiguredBudgetsVnd: Long = 0L,
+    val totalRemainingVnd: Long = 0L,
+    val totalExceededVnd: Long = 0L,
     val errorMessage: String? = null,
 )
 
@@ -37,6 +44,7 @@ data class BudgetUiState(
 class BudgetViewModel @Inject constructor(
     private val repository: ExpenseRepository,
     private val settingsStore: ExpenseSettingsStore,
+    private val uiPreferencesStore: UiPreferencesStore,
     private val evaluator: EvaluateMonthlyBudgetUseCase,
     private val notifier: BudgetAlertNotifier,
 ) : ViewModel() {
@@ -74,7 +82,7 @@ class BudgetViewModel @Inject constructor(
                         limitVnd = budgetByCat[cat]?.limitVnd,
                         spentVnd = spentByCat[cat] ?: 0L,
                     )
-                }
+                }.sortedBy { it.limitVnd == null }
                 Triple(ledger, month, statuses)
             }
         }
@@ -83,19 +91,39 @@ class BudgetViewModel @Inject constructor(
         monthDataFlow,
         errorMessage,
         postPermissionGranted,
-    ) { (ledger, month, statuses), err, hasPerm ->
+        uiPreferencesStore.hideAmounts,
+    ) { (ledger, month, statuses), err, hasPerm, hideAmounts ->
+        val configured = statuses.filter { it.limitVnd != null }
+        var totalLimit = 0L
+        var totalSpent = 0L
+        for (item in configured) {
+            totalLimit = Math.addExact(totalLimit, item.limitVnd ?: 0L)
+            totalSpent = Math.addExact(totalSpent, item.spentVnd)
+        }
+        val remaining = if (totalSpent <= totalLimit) Math.subtractExact(totalLimit, totalSpent) else 0L
+        val exceeded = if (totalSpent > totalLimit) Math.subtractExact(totalSpent, totalLimit) else 0L
+
         BudgetUiState(
             activeLedger = ledger,
             selectedMonth = month,
             isEditableMonth = evaluator.isMonthEditable(month),
             canPostSystemNotifications = hasPerm,
+            hideAmounts = hideAmounts,
             items = statuses,
+            configuredCount = configured.size,
+            totalConfiguredBudgetVnd = totalLimit,
+            totalSpentInConfiguredBudgetsVnd = totalSpent,
+            totalRemainingVnd = remaining,
+            totalExceededVnd = exceeded,
             errorMessage = err,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = BudgetUiState(activeLedger = settingsStore.currentLedger()),
+        initialValue = BudgetUiState(
+            activeLedger = settingsStore.currentLedger(),
+            hideAmounts = uiPreferencesStore.hideAmounts.value,
+        ),
     )
 
     fun stepMonth(delta: Long) {
@@ -103,20 +131,25 @@ class BudgetViewModel @Inject constructor(
         errorMessage.value = null
     }
 
+    fun jumpToCurrentMonth() {
+        selectedMonth.value = PeriodBoundsCalculator.currentVietnamYearMonth()
+        errorMessage.value = null
+    }
+
     fun refreshNotificationPermission() {
         postPermissionGranted.value = notifier.hasPostNotificationPermission()
     }
 
-    fun saveLimit(category: ExpenseCategory, rawAmount: String) {
+    fun saveLimit(category: ExpenseCategory, rawAmount: String): Boolean {
         val month = selectedMonth.value
         if (!evaluator.isMonthEditable(month)) {
             errorMessage.value = "Chỉ có thể đặt hoặc sửa hạn mức cho tháng hiện tại và tương lai."
-            return
+            return false
         }
         val parsed = evaluator.validateLimitInput(rawAmount)
         if (parsed == null) {
             errorMessage.value = "Hạn mức phải là số nguyên dương VND (không để trống, không âm, không lẻ đồng)."
-            return
+            return false
         }
         errorMessage.value = null
         viewModelScope.launch {
@@ -127,6 +160,7 @@ class BudgetViewModel @Inject constructor(
                 limitVnd = parsed,
             )
         }
+        return true
     }
 
     fun removeLimit(category: ExpenseCategory) {

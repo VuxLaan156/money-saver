@@ -3,6 +3,7 @@ package com.example.myapplication.expense.ui.transaction
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.expense.data.local.ExpenseSettingsStore
+import com.example.myapplication.expense.data.local.PeriodBoundsCalculator
 import com.example.myapplication.expense.data.repository.ExpenseRepository
 import com.example.myapplication.expense.data.service.NotificationTextSanitizer
 import com.example.myapplication.expense.domain.model.CategorySource
@@ -16,6 +17,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import javax.inject.Inject
 
 data class TransactionEditorUiState(
@@ -27,6 +32,7 @@ data class TransactionEditorUiState(
     val occurredAt: Long = System.currentTimeMillis(),
     val existingTransaction: Transaction? = null,
     val errorMessage: String? = null,
+    val isSubmitting: Boolean = false,
     val saved: Boolean = false,
     val deleted: Boolean = false,
 )
@@ -40,7 +46,11 @@ class TransactionEditorViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(TransactionEditorUiState())
     val uiState: StateFlow<TransactionEditorUiState> = _uiState.asStateFlow()
 
+    private var loadedTransactionKey: String? = "__INIT__"
+
     fun loadForEdit(transactionId: String?) {
+        if (loadedTransactionKey == transactionId) return
+        loadedTransactionKey = transactionId
         if (transactionId == null) {
             _uiState.value = TransactionEditorUiState(occurredAt = System.currentTimeMillis())
             return
@@ -78,6 +88,10 @@ class TransactionEditorViewModel @Inject constructor(
         _uiState.update { it.copy(amountInput = raw, errorMessage = null) }
     }
 
+    fun applyQuickAmount(amountVnd: Long) {
+        _uiState.update { it.copy(amountInput = amountVnd.toString(), errorMessage = null) }
+    }
+
     fun onDescriptionChange(raw: String) {
         _uiState.update { it.copy(descriptionInput = raw, errorMessage = null) }
     }
@@ -96,8 +110,30 @@ class TransactionEditorViewModel @Inject constructor(
         _uiState.update { it.copy(occurredAt = epochMs, errorMessage = null) }
     }
 
+    fun updateVietnamDate(newDate: LocalDate) {
+        val currentZoned = Instant.ofEpochMilli(_uiState.value.occurredAt)
+            .atZone(PeriodBoundsCalculator.VIETNAM_ZONE)
+        val updated = LocalDateTime.of(newDate, currentZoned.toLocalTime())
+            .atZone(PeriodBoundsCalculator.VIETNAM_ZONE)
+            .toInstant()
+            .toEpochMilli()
+        onOccurredAtChange(updated)
+    }
+
+    fun updateVietnamTime(hour: Int, minute: Int) {
+        val currentZoned = Instant.ofEpochMilli(_uiState.value.occurredAt)
+            .atZone(PeriodBoundsCalculator.VIETNAM_ZONE)
+        val updated = LocalDateTime.of(currentZoned.toLocalDate(), LocalTime.of(hour, minute))
+            .atZone(PeriodBoundsCalculator.VIETNAM_ZONE)
+            .toInstant()
+            .toEpochMilli()
+        onOccurredAtChange(updated)
+    }
+
     fun save() {
         val state = _uiState.value
+        if (state.isSubmitting) return
+
         val parsedAmount = parsePositiveVndInteger(state.amountInput)
         if (parsedAmount == null) {
             _uiState.update { it.copy(errorMessage = "Số tiền VND phải là số nguyên dương.") }
@@ -120,47 +156,62 @@ class TransactionEditorViewModel @Inject constructor(
         } else {
             null
         }
+
+        _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
         viewModelScope.launch {
-            val existing = state.existingTransaction
-            if (existing == null) {
-                val newTx = Transaction(
-                    ledger = settingsStore.currentLedger(),
-                    origin = TransactionOrigin.MANUAL,
-                    sourceId = null,
-                    eventFingerprint = null,
-                    direction = state.direction,
-                    amountVnd = parsedAmount,
-                    occurredAt = state.occurredAt,
-                    description = cleanDescription,
-                    merchantKey = merchantKey,
-                    category = resolvedCategory,
-                    categorySource = if (state.direction == TransactionDirection.INCOME) {
-                        CategorySource.INCOME
-                    } else {
-                        CategorySource.MANUAL
-                    },
-                )
-                repository.insertManualTransaction(newTx)
-            } else {
-                val updated = existing.copy(
-                    direction = state.direction,
-                    amountVnd = parsedAmount,
-                    occurredAt = state.occurredAt,
-                    description = cleanDescription,
-                    merchantKey = merchantKey,
-                    category = resolvedCategory,
-                )
-                repository.updateManualTransaction(updated)
+            runCatching {
+                val existing = state.existingTransaction
+                if (existing == null) {
+                    val newTx = Transaction(
+                        ledger = settingsStore.currentLedger(),
+                        origin = TransactionOrigin.MANUAL,
+                        sourceId = null,
+                        eventFingerprint = null,
+                        direction = state.direction,
+                        amountVnd = parsedAmount,
+                        occurredAt = state.occurredAt,
+                        description = cleanDescription,
+                        merchantKey = merchantKey,
+                        category = resolvedCategory,
+                        categorySource = if (state.direction == TransactionDirection.INCOME) {
+                            CategorySource.INCOME
+                        } else {
+                            CategorySource.MANUAL
+                        },
+                    )
+                    repository.insertManualTransaction(newTx)
+                } else {
+                    val updated = existing.copy(
+                        direction = state.direction,
+                        amountVnd = parsedAmount,
+                        occurredAt = state.occurredAt,
+                        description = cleanDescription,
+                        merchantKey = merchantKey,
+                        category = resolvedCategory,
+                    )
+                    repository.updateManualTransaction(updated)
+                }
+            }.onSuccess {
+                _uiState.update { it.copy(isSubmitting = false, saved = true, errorMessage = null) }
+            }.onFailure {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        errorMessage = "Không thể lưu giao dịch. Vui lòng thử lại.",
+                    )
+                }
             }
-            _uiState.update { it.copy(saved = true, errorMessage = null) }
         }
     }
 
     fun delete() {
-        val id = _uiState.value.editingTransactionId ?: return
+        val state = _uiState.value
+        val id = state.editingTransactionId ?: return
+        if (state.isSubmitting) return
+        _uiState.update { it.copy(isSubmitting = true) }
         viewModelScope.launch {
             repository.deleteTransaction(id)
-            _uiState.update { it.copy(deleted = true) }
+            _uiState.update { it.copy(isSubmitting = false, deleted = true) }
         }
     }
 

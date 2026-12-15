@@ -1,5 +1,7 @@
 package com.example.myapplication.expense
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.example.myapplication.MainActivity
@@ -18,73 +20,127 @@ class MoneySaverFlowTest {
 
     private fun click(label: String) {
         waitFor(label)
-        val node = ui.onNodeWithText(label)
-        if (hasAnyAncestor(hasScrollAction()).matches(node.fetchSemanticsNode())) {
-            node.performScrollTo()
+        val node = ui.onAllNodesWithText(label).onFirst()
+        runCatching { node.performScrollTo() }
+        node.assertIsDisplayed().performClick()
+    }
+
+    private fun clickTab(label: String) {
+        val matcher = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText(label)
+        ui.waitUntil(conditionDescription = "Tab $label", timeoutMillis = 10_000) {
+            ui.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
         }
+        ui.onNode(matcher).assertIsDisplayed().performClick()
+    }
+
+    private fun clickContentDescription(description: String) {
+        ui.waitUntil(conditionDescription = description, timeoutMillis = 10_000) {
+            ui.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+        }
+        val node = ui.onAllNodesWithContentDescription(description).onFirst()
+        runCatching { node.performScrollTo() }
         node.assertIsDisplayed().performClick()
     }
 
     @Test
     fun offlineDemoAndManualEntry() {
-        click("Cài đặt")
+        // 1. Settings -> Reset any prior demo state -> Permission status + Notification Simulator
+        clickTab("Cài đặt")
         waitFor("Chưa cấp quyền")
+        click("Đặt lại dữ liệu Demo")
+        waitFor("Đã đặt lại toàn bộ")
+        click("Notification simulator (gửi từng mẫu)")
         click("Mẫu chi tiêu (45.000 ₫)")
         waitFor("Đã ghi mẫu hợp lệ")
         click("Mẫu thu nhập (200.000 ₫)")
         waitFor("Gia dinh")
         click("Mẫu không hợp lệ (OTP / Số dư)")
         waitFor("0 bản ghi mới")
-        click("Ngân sách")
-        waitFor("Ngân sách tháng (DEMO)")
-        waitFor("Đặt hạn mức")
-        ui.onAllNodesWithText("Đặt hạn mức")[0].performClick()
-        waitFor("Số tiền nguyên dương (VND)")
-        ui.onNodeWithText("Số tiền nguyên dương (VND)").performTextInput("50000")
-        click("Lưu")
+
+        // 2. Budget -> Set, Edit (Near -> Over), Remove
+        clickTab("Ngân sách")
+        waitFor("DEMO")
+        click("Đặt hạn mức")
+        waitFor("Hạn mức tháng (VND)")
+        ui.onNodeWithText("Hạn mức tháng (VND)").performTextInput("50000")
+        click("Lưu hạn mức")
         waitFor("Sắp chạm")
+
         click("Sửa hạn mức")
-        ui.onNodeWithText("Số tiền nguyên dương (VND)").performTextReplacement("40000")
-        click("Lưu")
+        waitFor("Hạn mức tháng (VND)")
+        ui.onNodeWithText("Hạn mức tháng (VND)").performTextReplacement("40000")
+        click("Lưu hạn mức")
         waitFor("Vượt hạn mức")
-        click("Gỡ hạn mức")
+
+        ui.onAllNodesWithText("Gỡ hạn mức")[0].performClick()
         ui.waitUntil(5_000) { ui.onAllNodesWithText("Sửa hạn mức").fetchSemanticsNodes().isEmpty() }
-        click("Sổ thu chi")
-        waitFor("Sổ giao dịch (DEMO)")
+
+        // 3. Transactions -> Central + Add -> Invalid decimal -> Valid -> Edit -> Delete confirm
+        clickTab("Giao dịch")
         waitFor("Highlands")
-        ui.onNodeWithContentDescription("Thêm giao dịch thủ công").performClick()
+        clickContentDescription("Thêm giao dịch thủ công")
         waitFor("Số tiền (VND)")
         ui.onNodeWithText("Số tiền (VND)").performTextInput("550.50")
-        click("Lưu")
+        click("Lưu giao dịch")
         waitFor("phải là số nguyên dương")
+
         ui.onNodeWithText("Số tiền (VND)").performTextReplacement("55000")
         ui.onNodeWithText("Mô tả").performTextInput("Bữa trưa")
-        click("Lưu")
+        click("Lưu giao dịch")
         waitFor("Bữa trưa")
+
         click("Bữa trưa")
-        waitFor("Xóa giao dịch")
+        waitFor("Chỉnh sửa giao dịch")
         ui.onNodeWithText("Mô tả").performTextReplacement("Bữa tối")
-        click("Lưu")
+        click("Lưu giao dịch")
         waitFor("Bữa tối")
+
         click("Bữa tối")
+        waitFor("Xóa giao dịch")
         click("Xóa giao dịch")
-        waitFor("Sổ giao dịch (DEMO)")
-        ui.onNodeWithText("Bữa tối").assertDoesNotExist()
-        click("Tổng quan")
-        waitFor("Cơ cấu chi")
-        click("Ăn uống (1)")
+        waitFor("Xóa giao dịch?")
+        click("Xóa")
         waitFor("Highlands")
-        ui.onNodeWithText("Gia dinh", substring = true).assertDoesNotExist()
-        click("Ăn uống")
+        ui.waitUntil(5_000) {
+            ui.onAllNodesWithText("Bữa tối").fetchSemanticsNodes().isEmpty()
+        }
+
+        // 4. Dashboard -> Category breakdown drilldown -> Clear filter
+        clickTab("Tổng quan")
+        waitFor("Cơ cấu chi tiêu")
+        click("Ăn uống (1)")
+        waitFor("Xóa bộ lọc")
+        ui.waitUntil(5_000) {
+            ui.onAllNodesWithText("Gia dinh", substring = true).fetchSemanticsNodes().isEmpty()
+        }
+        waitFor("Highlands")
+        click("Xóa bộ lọc")
         waitFor("Gia dinh")
-        click("Cài đặt")
-        waitFor("Đặt lại dữ liệu Demo")
+
+        // 5. Settings -> Tạo dữ liệu mẫu + Privacy toggle + Theme toggle -> Reset -> Exit Demo
+        clickTab("Cài đặt")
+        click("Tạo dữ liệu mẫu")
+        waitFor("giao dịch và 5 hạn mức mẫu")
+
+        click("Tối")
+        click("Sáng")
+        click("Hệ thống")
+
+        clickTab("Tổng quan")
+        waitFor("Xu hướng chi tiêu")
+        waitFor("Cơ cấu chi tiêu")
+        clickContentDescription("Ẩn số tiền")
+        waitFor("•••••••• ₫")
+        clickContentDescription("Hiện số tiền")
+
+        clickTab("Cài đặt")
         click("Đặt lại dữ liệu Demo")
         waitFor("Đã đặt lại toàn bộ")
-        click("Tổng quan")
+
+        clickTab("Tổng quan")
         waitFor("Chưa có dữ liệu")
-        click("Thoát Demo")
-        click("Sổ thu chi")
+        click("DEMO · Thoát")
+        clickTab("Giao dịch")
         waitFor("Chưa có giao dịch nào")
     }
 }

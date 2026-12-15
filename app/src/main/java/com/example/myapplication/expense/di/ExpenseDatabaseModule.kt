@@ -5,6 +5,8 @@ import androidx.room.Room
 import com.example.myapplication.expense.data.local.ExpenseDatabase
 import com.example.myapplication.expense.data.local.ExpenseSettingsStore
 import com.example.myapplication.expense.data.local.SharedPrefsExpenseSettingsStore
+import com.example.myapplication.expense.data.local.SharedPrefsUiPreferencesStore
+import com.example.myapplication.expense.data.local.UiPreferencesStore
 import com.example.myapplication.expense.data.local.dao.MerchantMappingDao
 import com.example.myapplication.expense.data.local.dao.MonthlyBudgetDao
 import com.example.myapplication.expense.data.local.dao.ProcessedNotificationEventDao
@@ -57,6 +59,12 @@ object ExpenseDatabaseModule {
     fun provideExpenseSettingsStore(
         @ApplicationContext context: Context,
     ): ExpenseSettingsStore = SharedPrefsExpenseSettingsStore(context)
+
+    @Provides
+    @Singleton
+    fun provideUiPreferencesStore(
+        @ApplicationContext context: Context,
+    ): UiPreferencesStore = SharedPrefsUiPreferencesStore(context)
 }
 
 @Module

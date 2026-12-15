@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.expense.data.local.ExpenseSettingsStore
 import com.example.myapplication.expense.data.repository.IngestionResult
+import com.example.myapplication.expense.data.service.DemoMerchantPreset
 import com.example.myapplication.expense.data.service.DemoNotificationSimulator
 import com.example.myapplication.expense.data.service.DemoSampleKind
 import com.example.myapplication.expense.domain.model.LedgerType
@@ -18,6 +19,7 @@ import javax.inject.Inject
 
 data class DemoSimulatorUiState(
     val isDemoActive: Boolean = false,
+    val isGenerating: Boolean = false,
     val lastStatusMessage: String? = null,
 )
 
@@ -28,13 +30,16 @@ class DemoSimulatorViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val statusMessage = MutableStateFlow<String?>(null)
+    private val isGenerating = MutableStateFlow(false)
 
     val uiState: StateFlow<DemoSimulatorUiState> = combine(
         settingsStore.activeLedger,
+        isGenerating,
         statusMessage,
-    ) { ledger, message ->
+    ) { ledger, generating, message ->
         DemoSimulatorUiState(
             isDemoActive = ledger == LedgerType.DEMO,
+            isGenerating = generating,
             lastStatusMessage = message,
         )
     }.stateIn(
@@ -63,6 +68,34 @@ class DemoSimulatorViewModel @Inject constructor(
                 IngestionResult.Duplicate -> "Mẫu trùng lặp, không tạo thêm bản ghi."
                 IngestionResult.Ignored -> "Mẫu không hợp lệ đã bị bỏ qua (0 bản ghi mới)."
             }
+        }
+    }
+
+    fun emitPreset(preset: DemoMerchantPreset) {
+        viewModelScope.launch {
+            val result = simulator.emitPreset(preset)
+            statusMessage.value = when (result) {
+                is IngestionResult.Inserted -> "Đã mô phỏng: ${result.transaction.description}"
+                IngestionResult.Duplicate -> "Mẫu trùng lặp, không tạo thêm bản ghi."
+                IngestionResult.Ignored -> "Mẫu không hợp lệ đã bị bỏ qua."
+            }
+        }
+    }
+
+    fun generateMonthlySampleDataset(onComplete: (String) -> Unit = {}) {
+        if (isGenerating.value) return
+        isGenerating.value = true
+        viewModelScope.launch {
+            runCatching {
+                simulator.generateMonthlySampleDataset()
+            }.onSuccess { result ->
+                val msg = "Đã tạo ${result.insertedCount} giao dịch và ${result.budgetCount} hạn mức mẫu cho sổ DEMO."
+                statusMessage.value = msg
+                onComplete(msg)
+            }.onFailure {
+                statusMessage.value = "Không thể tạo dữ liệu mẫu."
+            }
+            isGenerating.value = false
         }
     }
 
