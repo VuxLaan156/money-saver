@@ -27,6 +27,8 @@ import com.example.myapplication.expense.domain.usecase.BudgetNotificationAction
 import com.example.myapplication.expense.domain.usecase.EvaluateMonthlyBudgetUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -84,6 +86,8 @@ interface ExpenseRepository {
         category: ExpenseCategory,
     ): Boolean
 
+    suspend fun syncBudgetNotificationsForCurrentMonth() = Unit
+
     suspend fun resetDemoLedger()
 }
 
@@ -97,6 +101,8 @@ open class LocalExpenseRepository @Inject constructor(
     protected val budgetEvaluator: EvaluateMonthlyBudgetUseCase,
     protected val budgetAlertNotifier: BudgetAlertNotifier,
 ) : ExpenseRepository {
+
+    private val alertDispatchMutex = Mutex()
 
     override fun observeTransactions(ledger: LedgerType): Flow<List<Transaction>> =
         transactionDao.observeAllByLedger(ledger).map { list -> list.map { it.toDomain() } }
@@ -174,7 +180,7 @@ open class LocalExpenseRepository @Inject constructor(
                 true
             }
         }
-        pendingActions.forEach(budgetAlertNotifier::dispatch)
+        dispatchBudgetActionsSafely(pendingActions)
         return if (inserted) IngestionResult.Inserted(candidate) else IngestionResult.Duplicate
     }
 
@@ -192,7 +198,7 @@ open class LocalExpenseRepository @Inject constructor(
                 )
             }
         }
-        pendingActions.forEach(budgetAlertNotifier::dispatch)
+        dispatchBudgetActionsSafely(pendingActions)
         return normalized
     }
 
@@ -241,7 +247,7 @@ open class LocalExpenseRepository @Inject constructor(
             )
             normalized
         }
-        pendingActions.forEach(budgetAlertNotifier::dispatch)
+        dispatchBudgetActionsSafely(pendingActions)
         return updated
     }
 
@@ -275,7 +281,7 @@ open class LocalExpenseRepository @Inject constructor(
                 false
             }
         }
-        pendingActions.forEach(budgetAlertNotifier::dispatch)
+        dispatchBudgetActionsSafely(pendingActions)
         return applied
     }
 
@@ -296,7 +302,7 @@ open class LocalExpenseRepository @Inject constructor(
             }
             removed
         }
-        pendingActions.forEach(budgetAlertNotifier::dispatch)
+        dispatchBudgetActionsSafely(pendingActions)
         return deleted
     }
 
@@ -329,7 +335,7 @@ open class LocalExpenseRepository @Inject constructor(
             )
             monthlyBudgetDao.find(ledger, yearMonth, category)!!.toDomain()
         }
-        pendingActions.forEach(budgetAlertNotifier::dispatch)
+        dispatchBudgetActionsSafely(pendingActions)
         return saved
     }
 
@@ -342,9 +348,94 @@ open class LocalExpenseRepository @Inject constructor(
             monthlyBudgetDao.delete(ledger, yearMonth, category) > 0
         }
         if (removed && ledger == LedgerType.LIVE) {
-            budgetAlertNotifier.cancelForCategory(yearMonth, category)
+            alertDispatchMutex.withLock {
+                val latest = monthlyBudgetDao.find(LedgerType.LIVE, yearMonth, category)
+                if (latest == null) {
+                    budgetAlertNotifier.cancelForCategory(yearMonth, category)
+                }
+            }
         }
         return removed
+    }
+
+    override suspend fun syncBudgetNotificationsForCurrentMonth() {
+        val currentMonth = PeriodBoundsCalculator.currentVietnamYearMonth().toString()
+        alertDispatchMutex.withLock {
+            budgetAlertNotifier.cancelStaleMonthAlerts(currentMonth)
+        }
+    }
+
+    /**
+     * Re-verifies the committed Room budget state under a mutex immediately before dispatching
+     * OS notifications so concurrent edits/deletes never emit stale alerts (plan.md #7, T020).
+     */
+    private suspend fun dispatchBudgetActionsSafely(actions: List<BudgetNotificationAction>) {
+        if (actions.isEmpty()) return
+        alertDispatchMutex.withLock {
+            val currentVietnamMonth = PeriodBoundsCalculator.currentVietnamYearMonth().toString()
+            budgetAlertNotifier.cancelStaleMonthAlerts(currentVietnamMonth)
+            for (action in actions) {
+                when (action) {
+                    is BudgetNotificationAction.PostAlert -> {
+                        if (action.yearMonth != currentVietnamMonth) {
+                            budgetAlertNotifier.cancelForCategory(action.yearMonth, action.category)
+                            continue
+                        }
+                        val latest = monthlyBudgetDao.find(LedgerType.LIVE, action.yearMonth, action.category)
+                        if (latest == null || latest.alertLevel == BudgetAlertLevel.NORMAL) {
+                            budgetAlertNotifier.cancelForCategory(action.yearMonth, action.category)
+                        } else if (latest.alertLevel != action.alertLevel || latest.limitVnd != action.limitVnd) {
+                            val latestSpent = computeCategorySpentInMonth(
+                                ledger = LedgerType.LIVE,
+                                yearMonth = action.yearMonth,
+                                category = action.category,
+                            )
+                            val refreshedLevel = budgetEvaluator.computeAlertLevel(latestSpent, latest.limitVnd)
+                            if (refreshedLevel == BudgetAlertLevel.NORMAL) {
+                                budgetAlertNotifier.cancelForCategory(action.yearMonth, action.category)
+                            } else {
+                                budgetAlertNotifier.dispatch(
+                                    BudgetNotificationAction.PostAlert(
+                                        yearMonth = action.yearMonth,
+                                        category = action.category,
+                                        limitVnd = latest.limitVnd,
+                                        spentVnd = latestSpent,
+                                        alertLevel = refreshedLevel,
+                                    ),
+                                )
+                            }
+                        } else {
+                            budgetAlertNotifier.dispatch(action)
+                        }
+                    }
+                    is BudgetNotificationAction.CancelAlert -> {
+                        val latest = monthlyBudgetDao.find(LedgerType.LIVE, action.yearMonth, action.category)
+                        if (latest == null || latest.alertLevel == BudgetAlertLevel.NORMAL || action.yearMonth != currentVietnamMonth) {
+                            budgetAlertNotifier.dispatch(action)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun computeCategorySpentInMonth(
+        ledger: LedgerType,
+        yearMonth: String,
+        category: ExpenseCategory,
+    ): Long {
+        val range = PeriodBoundsCalculator.forMonth(YearMonth.parse(yearMonth))
+        val amounts = transactionDao.listExpenseAmountsForCategoryInRange(
+            ledger = ledger,
+            category = category,
+            startInclusiveUtcMs = range.startInclusiveUtcMs,
+            endExclusiveUtcMs = range.endExclusiveUtcMs,
+        )
+        var spent = 0L
+        for (amt in amounts) {
+            spent = Math.addExact(spent, amt)
+        }
+        return spent
     }
 
     override suspend fun resetDemoLedger() {

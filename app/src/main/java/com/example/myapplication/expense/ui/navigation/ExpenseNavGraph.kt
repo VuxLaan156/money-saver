@@ -8,6 +8,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,7 @@ import com.example.myapplication.expense.domain.model.ExpenseCategory
 import com.example.myapplication.expense.ui.budget.BudgetScreen
 import com.example.myapplication.expense.ui.components.AppBottomNavigation
 import com.example.myapplication.expense.ui.components.AppNavTabs
+import com.example.myapplication.expense.ui.components.DailyReportBottomSheet
 import com.example.myapplication.expense.ui.dashboard.DashboardScreen
 import com.example.myapplication.expense.ui.settings.DemoSimulatorSection
 import com.example.myapplication.expense.ui.settings.SettingsScreen
@@ -48,6 +50,10 @@ object ExpenseRoutes {
 fun ExpenseNavGraph(
     budgetScreenContent: @Composable () -> Unit = { BudgetScreen() },
     budgetAlertsBanner: (@Composable () -> Unit)? = null,
+    pendingEditTransactionId: String? = null,
+    onConsumePendingEditTransaction: () -> Unit = {},
+    pendingOpenDailyReport: Boolean = false,
+    onConsumePendingDailyReport: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -59,6 +65,23 @@ fun ExpenseNavGraph(
     var periodStart by rememberSaveable { mutableStateOf(0L) }
     var periodEnd by rememberSaveable { mutableStateOf(0L) }
     var periodFilterLabel by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDailyReportSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pendingEditTransactionId) {
+        if (!pendingEditTransactionId.isNullOrBlank()) {
+            navController.navigate(ExpenseRoutes.editTransaction(pendingEditTransactionId)) {
+                launchSingleTop = true
+            }
+            onConsumePendingEditTransaction()
+        }
+    }
+
+    LaunchedEffect(pendingOpenDailyReport) {
+        if (pendingOpenDailyReport) {
+            showDailyReportSheet = true
+            onConsumePendingDailyReport()
+        }
+    }
 
     val showBottomBar = currentRoute in AppNavTabs.allRoutes
 
@@ -177,6 +200,7 @@ fun ExpenseNavGraph(
             }
             composable(ExpenseRoutes.SETTINGS) {
                 SettingsScreen(
+                    onOpenDailyReport = { showDailyReportSheet = true },
                     demoSection = { DemoSimulatorSection(onShowMessage = ::showMessage) },
                 )
             }
@@ -203,5 +227,9 @@ fun ExpenseNavGraph(
                 )
             }
         }
+    }
+
+    if (showDailyReportSheet) {
+        DailyReportBottomSheet(onDismiss = { showDailyReportSheet = false })
     }
 }

@@ -7,6 +7,7 @@ import com.example.myapplication.expense.data.local.AppThemeMode
 import com.example.myapplication.expense.data.local.ExpenseSettingsStore
 import com.example.myapplication.expense.data.local.UiPreferencesStore
 import com.example.myapplication.expense.data.service.BudgetAlertNotifier
+import com.example.myapplication.expense.data.service.DailyReportScheduler
 import com.example.myapplication.expense.data.service.NotificationPermissionChecker
 import com.example.myapplication.expense.domain.model.AiSettings
 import com.example.myapplication.expense.domain.model.LedgerType
@@ -27,6 +28,7 @@ data class SettingsUiState(
     val activeLedger: LedgerType = LedgerType.LIVE,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val hideAmounts: Boolean = false,
+    val dailyReportEnabled: Boolean = true,
     val supportedSources: List<SupportedSource> = SupportedSources.all,
 )
 
@@ -34,6 +36,7 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val permissionChecker: NotificationPermissionChecker,
     private val budgetAlertNotifier: BudgetAlertNotifier,
+    private val dailyReportScheduler: DailyReportScheduler,
     private val settingsStore: ExpenseSettingsStore,
     private val uiPreferencesStore: UiPreferencesStore,
 ) : ViewModel() {
@@ -50,8 +53,12 @@ class SettingsViewModel @Inject constructor(
         postAlertsGranted,
         settingsStore.aiSettings,
         settingsStore.activeLedger,
-        combine(uiPreferencesStore.themeMode, uiPreferencesStore.hideAmounts) { theme, hide -> theme to hide },
-    ) { listenerGranted, postGranted, ai, ledger, (theme, hide) ->
+        combine(
+            uiPreferencesStore.themeMode,
+            uiPreferencesStore.hideAmounts,
+            uiPreferencesStore.dailyReportEnabled,
+        ) { theme, hide, dailyReport -> Triple(theme, hide, dailyReport) },
+    ) { listenerGranted, postGranted, ai, ledger, (theme, hide, dailyReport) ->
         SettingsUiState(
             notificationPermissionGranted = listenerGranted,
             canPostBudgetAlerts = postGranted,
@@ -59,6 +66,7 @@ class SettingsViewModel @Inject constructor(
             activeLedger = ledger,
             themeMode = theme,
             hideAmounts = hide,
+            dailyReportEnabled = dailyReport,
             supportedSources = SupportedSources.all,
         )
     }.stateIn(
@@ -71,6 +79,7 @@ class SettingsViewModel @Inject constructor(
             activeLedger = settingsStore.currentLedger(),
             themeMode = uiPreferencesStore.themeMode.value,
             hideAmounts = uiPreferencesStore.hideAmounts.value,
+            dailyReportEnabled = uiPreferencesStore.dailyReportEnabled.value,
         ),
     )
 
@@ -92,6 +101,15 @@ class SettingsViewModel @Inject constructor(
 
     fun setHideAmounts(hidden: Boolean) {
         uiPreferencesStore.setHideAmounts(hidden)
+    }
+
+    fun setDailyReportEnabled(enabled: Boolean) {
+        uiPreferencesStore.setDailyReportEnabled(enabled)
+        if (enabled) {
+            dailyReportScheduler.scheduleNextReport()
+        } else {
+            dailyReportScheduler.cancelScheduledReport()
+        }
     }
 
     fun setActiveLedger(ledger: LedgerType) {

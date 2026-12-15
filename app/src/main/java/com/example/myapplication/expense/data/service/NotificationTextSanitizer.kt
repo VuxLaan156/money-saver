@@ -52,6 +52,11 @@ object NotificationTextSanitizer {
         "tien mat",
         "chuyen khoan",
         "khong co mo ta",
+        "vietcombank",
+        "techcombank",
+        "mb bank",
+        "bidv",
+        "momo",
     )
 
     fun sanitizeDescription(raw: String): String {
@@ -86,6 +91,13 @@ object NotificationTextSanitizer {
         for ((pattern, key) in knownMerchants) {
             if (pattern.containsMatchIn(normalized)) {
                 return key
+            }
+        }
+
+        if (isSafeForAiClassification(sanitizedDescription)) {
+            val tokens = normalized.split(" ").filter { it.isNotBlank() }
+            if (tokens.size in 2..5 && normalized.length in 4..48) {
+                return "shop_${tokens.joinToString("_")}"
             }
         }
         return null

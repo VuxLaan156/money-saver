@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
@@ -68,6 +69,7 @@ import com.example.myapplication.expense.ui.theme.MoneySaverTheme
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
+    onOpenDailyReport: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     demoSection: (@Composable () -> Unit)? = null,
 ) {
@@ -229,31 +231,27 @@ fun SettingsScreen(
                 },
             )
             SettingsDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SettingsRowIcon(icon = Icons.Rounded.PhoneAndroid)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Trạng thái thông báo",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = if (uiState.canPostBudgetAlerts) {
-                            "Hệ thống sẵn sàng gửi cảnh báo hạn mức tháng"
-                        } else {
-                            "Cảnh báo vẫn hiển thị trực tiếp trong ứng dụng"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            SettingsSwitchRow(
+                icon = Icons.Rounded.Schedule,
+                title = "Báo cáo tài chính 21:00",
+                subtitle = "Tự động tổng kết thu chi và gợi ý kế hoạch chi tiêu lúc 21:00 mỗi ngày",
+                checked = uiState.dailyReportEnabled,
+                onCheckedChange = viewModel::setDailyReportEnabled,
+            )
+            SettingsDivider()
+            SettingsActionRow(
+                icon = Icons.Rounded.PhoneAndroid,
+                title = "Báo cáo tài chính hôm nay",
+                subtitle = if (uiState.canPostBudgetAlerts) {
+                    "Xem ngay bảng tổng kết và lời khuyên chi tiêu hôm nay"
+                } else {
+                    "Thông báo hệ thống đang tắt — xem báo cáo trực tiếp tại đây"
+                },
+                statusText = "Xem ngay",
+                statusContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                statusTextColor = MaterialTheme.colorScheme.primary,
+                onClick = onOpenDailyReport,
+            )
         }
 
         // Section 3: Giao diện

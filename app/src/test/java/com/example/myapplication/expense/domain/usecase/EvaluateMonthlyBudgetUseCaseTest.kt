@@ -145,4 +145,36 @@ class EvaluateMonthlyBudgetUseCaseTest {
         assertEquals(BudgetAlertLevel.NEAR, currTransition.newLevel)
         assertNotNull(currTransition.notificationAction)
     }
+
+    @Test
+    fun downgradeThenReEscalateAllowsReAlertingPerBr12() {
+        val currentMonth = "2026-12"
+        val budget = MonthlyBudget(
+            ledger = LedgerType.LIVE,
+            yearMonth = currentMonth,
+            category = ExpenseCategory.FOOD_DINING,
+            limitVnd = 1_000_000L,
+            alertLevel = BudgetAlertLevel.NORMAL,
+        )
+
+        val firstAlert = evaluator.evaluateTransition(budget, 850_000L, currentMonth)
+        assertEquals(BudgetAlertLevel.NEAR, firstAlert.newLevel)
+        assertTrue(firstAlert.notificationAction is BudgetNotificationAction.PostAlert)
+
+        val downgraded = evaluator.evaluateTransition(
+            budget.copy(alertLevel = firstAlert.newLevel),
+            500_000L,
+            currentMonth,
+        )
+        assertEquals(BudgetAlertLevel.NORMAL, downgraded.newLevel)
+        assertTrue(downgraded.notificationAction is BudgetNotificationAction.CancelAlert)
+
+        val reEscalated = evaluator.evaluateTransition(
+            budget.copy(alertLevel = downgraded.newLevel),
+            850_000L,
+            currentMonth,
+        )
+        assertEquals(BudgetAlertLevel.NEAR, reEscalated.newLevel)
+        assertTrue(reEscalated.notificationAction is BudgetNotificationAction.PostAlert)
+    }
 }

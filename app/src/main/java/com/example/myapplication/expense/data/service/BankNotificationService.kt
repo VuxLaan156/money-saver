@@ -3,11 +3,6 @@ package com.example.myapplication.expense.data.service
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import com.example.myapplication.expense.data.repository.NotificationIngestionPipeline
-import com.example.myapplication.expense.domain.model.LedgerType
-import com.example.myapplication.expense.domain.model.NotificationEnvelope
-import com.example.myapplication.expense.domain.model.SupportedSources
-import com.example.myapplication.expense.domain.model.TransactionOrigin
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,40 +19,29 @@ import javax.inject.Inject
 class BankNotificationService : NotificationListenerService() {
 
     @Inject
-    lateinit var permissionChecker: NotificationPermissionChecker
-
-    @Inject
-    lateinit var ingestionPipeline: NotificationIngestionPipeline
+    lateinit var listenerHandler: BankNotificationListenerHandler
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
-        if (!permissionChecker.isNotificationListenerEnabled()) return
-
-        val packageName = sbn.packageName ?: return
-        // Constitution I: verify allowlist BEFORE inspecting notification extras.
-        if (SupportedSources.findVerifiedByPackage(packageName) == null) return
-
-        val extras = sbn.notification?.extras ?: return
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
-        val shortText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-        val body = (bigText ?: shortText).orEmpty()
-        if (title.isBlank() && body.isBlank()) return
-
-        val envelope = NotificationEnvelope(
-            ledger = LedgerType.LIVE,
-            origin = TransactionOrigin.NOTIFICATION,
-            packageName = packageName,
-            notificationKey = sbn.key ?: "${packageName}|${sbn.id}|${sbn.postTime}",
-            postedAtEpochMs = sbn.postTime,
-            title = title,
-            text = body,
-        )
+        val key = sbn.key ?: "${sbn.packageName}|${sbn.id}|${sbn.postTime}"
 
         serviceScope.launch {
-            runCatching { ingestionPipeline.process(envelope) }
+            runCatching {
+                listenerHandler.handleNotification(
+                    packageName = sbn.packageName,
+                    notificationKey = key,
+                    postedAtEpochMs = sbn.postTime,
+                    readPayload = {
+                        val extras = sbn.notification?.extras ?: return@handleNotification null
+                        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+                        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+                        val shortText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+                        title to (bigText ?: shortText).orEmpty()
+                    },
+                )
+            }
         }
     }
 

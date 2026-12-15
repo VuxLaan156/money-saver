@@ -51,6 +51,7 @@ class DemoSimulatorTest {
     private class FakeLedgerRepo : ExpenseRepository {
         private val items = MutableStateFlow<List<Transaction>>(emptyList())
         private val processed = mutableSetOf<Triple<LedgerType, String, String>>()
+        private val mappings = mutableMapOf<Pair<LedgerType, String>, MerchantMapping>()
 
         override fun observeTransactions(ledger: LedgerType): Flow<List<Transaction>> =
             items.map { list -> list.filter { it.ledger == ledger } }
@@ -64,7 +65,8 @@ class DemoSimulatorTest {
         }
 
         override suspend fun getTransactionById(id: String): Transaction? = items.value.firstOrNull { it.id == id }
-        override suspend fun findMerchantMapping(ledger: LedgerType, merchantKey: String): MerchantMapping? = null
+        override suspend fun findMerchantMapping(ledger: LedgerType, merchantKey: String): MerchantMapping? =
+            mappings[ledger to merchantKey]
         override suspend fun ingestParsedNotification(
             ledger: LedgerType,
             origin: TransactionOrigin,
@@ -93,7 +95,24 @@ class DemoSimulatorTest {
         }
 
         override suspend fun insertManualTransaction(transaction: Transaction): Transaction = transaction
-        override suspend fun updateManualTransaction(transaction: Transaction): Transaction = transaction
+        override suspend fun updateManualTransaction(transaction: Transaction): Transaction {
+            val existing = items.value.firstOrNull { it.id == transaction.id } ?: return transaction
+            val updated = transaction.copy(
+                editVersion = existing.editVersion + 1,
+                categorySource = CategorySource.MANUAL,
+            )
+            items.value = items.value.map { if (it.id == updated.id) updated else it }
+            val key = updated.merchantKey
+            if (!key.isNullOrBlank() && updated.category.isDefinedExpense) {
+                mappings[updated.ledger to key] = MerchantMapping(
+                    ledger = updated.ledger,
+                    merchantKey = key,
+                    category = updated.category,
+                    updatedAt = System.currentTimeMillis(),
+                )
+            }
+            return updated
+        }
         override suspend fun applyAiClassificationIfUnchanged(
             transactionId: String,
             ledger: LedgerType,
@@ -226,5 +245,58 @@ class DemoSimulatorTest {
         assertEquals(7_500_000L, incomeSum)
         assertEquals(6_800_000L, expenseSum)
         assertEquals(5, repo.currentDemoBudgets().size)
+    }
+
+    @Test
+    fun videoDemoFlowLearnsUnknownShopAfterUserCategorySelection() = runTest {
+        val settings = FakeSettings()
+        val repo = FakeLedgerRepo()
+        var aiCalls = 0
+        val api = object : ClassifyApiService {
+            override suspend fun classify(request: ClassifyRequestDto): ClassifyResponseDto {
+                aiCalls++
+                return ClassifyResponseDto("OTHER")
+            }
+        }
+        val aiCoordinator = AiClassificationCoordinator(settings, repo, api)
+        val pipeline = NotificationIngestionPipeline(
+            parser = DefaultBankNotificationParser(),
+            localCategoryResolver = ClassifyExpenseLocallyUseCase(repo),
+            repository = repo,
+            postIngestionHook = aiCoordinator,
+        )
+        val simulator = DemoNotificationSimulator(pipeline, repo, settings)
+
+        // Step 1: Known food merchant (-30.000đ) -> auto categorized as FOOD_DINING
+        val catResult = simulator.simulateCategorizedTransferVideoStep(
+            nowEpochMs = 1_765_784_800_000L,
+            bankPreviewDelayMs = 0L,
+        )
+        assertTrue(catResult is IngestionResult.Inserted)
+        assertEquals(ExpenseCategory.FOOD_DINING, (catResult as IngestionResult.Inserted).transaction.category)
+
+        // Step 2: Unknown local shop ("Tiệm cô Lan") -> UNCATEGORIZED + safe merchantKey
+        val firstLocal = simulator.simulateLocalShopTransferVideoStep(
+            nowEpochMs = 1_765_784_900_000L,
+            bankPreviewDelayMs = 0L,
+        )
+        assertTrue(firstLocal is IngestionResult.Inserted)
+        val localTx = (firstLocal as IngestionResult.Inserted).transaction
+        assertEquals(ExpenseCategory.UNCATEGORIZED, localTx.category)
+        assertEquals("shop_tiem_co_lan", localTx.merchantKey)
+
+        // User chooses FOOD_DINING (simulating notification quick-action or editor)
+        repo.updateManualTransaction(localTx.copy(category = ExpenseCategory.FOOD_DINING))
+
+        // Step 3: Next time "Tiệm cô Lan" arrives -> automatically FOOD_DINING via MEMORY
+        val secondLocal = simulator.simulateLocalShopTransferVideoStep(
+            nowEpochMs = 1_765_785_000_000L,
+            bankPreviewDelayMs = 0L,
+        )
+        assertTrue(secondLocal is IngestionResult.Inserted)
+        val learnedTx = (secondLocal as IngestionResult.Inserted).transaction
+        assertEquals(ExpenseCategory.FOOD_DINING, learnedTx.category)
+        assertEquals(CategorySource.MEMORY, learnedTx.categorySource)
+        assertEquals(0, aiCalls)
     }
 }

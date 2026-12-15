@@ -138,6 +138,9 @@ class BudgetViewModel @Inject constructor(
 
     fun refreshNotificationPermission() {
         postPermissionGranted.value = notifier.hasPostNotificationPermission()
+        viewModelScope.launch {
+            repository.syncBudgetNotificationsForCurrentMonth()
+        }
     }
 
     fun saveLimit(category: ExpenseCategory, rawAmount: String): Boolean {

@@ -1,0 +1,222 @@
+package com.example.myapplication.expense.data.service
+
+import android.content.Intent
+import com.example.myapplication.expense.data.repository.ExpenseRepository
+import com.example.myapplication.expense.data.repository.IngestionResult
+import com.example.myapplication.expense.data.repository.LocalCategoryResolver
+import com.example.myapplication.expense.data.repository.NoOpPostIngestionHook
+import com.example.myapplication.expense.data.repository.NotificationIngestionPipeline
+import com.example.myapplication.expense.domain.model.CategorySource
+import com.example.myapplication.expense.domain.model.ExpenseCategory
+import com.example.myapplication.expense.domain.model.LedgerType
+import com.example.myapplication.expense.domain.model.MerchantMapping
+import com.example.myapplication.expense.domain.model.MonthlyBudget
+import com.example.myapplication.expense.domain.model.ParsedNotification
+import com.example.myapplication.expense.domain.model.SupportedSources
+import com.example.myapplication.expense.domain.model.Transaction
+import com.example.myapplication.expense.domain.model.TransactionOrigin
+import com.example.myapplication.expense.domain.usecase.ClassifyExpenseLocallyUseCase
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BankNotificationListenerHandlerTest {
+
+    private class FakePermissionChecker(var enabled: Boolean) : NotificationPermissionChecker {
+        override fun isNotificationListenerEnabled(): Boolean = enabled
+        override fun createNotificationListenerSettingsIntent(): Intent = Intent()
+    }
+
+    private class FakeRepo : ExpenseRepository {
+        private val txs = MutableStateFlow<List<Transaction>>(emptyList())
+        private val processed = mutableSetOf<Triple<LedgerType, String, String>>()
+
+        override fun observeTransactions(ledger: LedgerType): Flow<List<Transaction>> =
+            txs.map { list -> list.filter { it.ledger == ledger } }
+
+        override fun observeTransactionsInRange(
+            ledger: LedgerType,
+            startInclusiveUtcMs: Long,
+            endExclusiveUtcMs: Long,
+        ): Flow<List<Transaction>> = txs.map { list ->
+            list.filter { it.ledger == ledger && it.occurredAt in startInclusiveUtcMs until endExclusiveUtcMs }
+        }
+
+        override suspend fun getTransactionById(id: String): Transaction? = txs.value.firstOrNull { it.id == id }
+        override suspend fun findMerchantMapping(ledger: LedgerType, merchantKey: String): MerchantMapping? = null
+        override suspend fun ingestParsedNotification(
+            ledger: LedgerType,
+            origin: TransactionOrigin,
+            parsed: ParsedNotification,
+            category: ExpenseCategory,
+            categorySource: CategorySource,
+            processedAt: Long,
+        ): IngestionResult {
+            if (!processed.add(Triple(ledger, parsed.sourceId, parsed.eventFingerprint))) {
+                return IngestionResult.Duplicate
+            }
+            val tx = Transaction(
+                ledger = ledger,
+                origin = origin,
+                sourceId = parsed.sourceId,
+                eventFingerprint = parsed.eventFingerprint,
+                direction = parsed.direction,
+                amountVnd = parsed.amountVnd,
+                occurredAt = parsed.occurredAt,
+                description = parsed.sanitizedDescription,
+                merchantKey = parsed.merchantKey,
+                category = category,
+                categorySource = categorySource,
+            )
+            txs.value = txs.value + tx
+            return IngestionResult.Inserted(tx)
+        }
+
+        override suspend fun insertManualTransaction(transaction: Transaction): Transaction = transaction
+        override suspend fun updateManualTransaction(transaction: Transaction): Transaction = transaction
+        override suspend fun applyAiClassificationIfUnchanged(
+            transactionId: String,
+            ledger: LedgerType,
+            category: ExpenseCategory,
+            expectedEditVersion: Int,
+        ): Boolean = false
+        override suspend fun deleteTransaction(id: String): Boolean = false
+        override fun observeMonthlyBudgets(ledger: LedgerType, yearMonth: String): Flow<List<MonthlyBudget>> =
+            kotlinx.coroutines.flow.emptyFlow()
+        override suspend fun upsertMonthlyBudget(
+            ledger: LedgerType,
+            yearMonth: String,
+            category: ExpenseCategory,
+            limitVnd: Long,
+        ): MonthlyBudget = MonthlyBudget(ledger, yearMonth, category, limitVnd)
+        override suspend fun removeMonthlyBudget(
+            ledger: LedgerType,
+            yearMonth: String,
+            category: ExpenseCategory,
+        ): Boolean = false
+        override suspend fun resetDemoLedger() = Unit
+    }
+
+    @Test
+    fun deniesPayloadReadWhenPermissionDisabledOrSourceUnverified() = runTest {
+        val repo = FakeRepo()
+        val pipeline = NotificationIngestionPipeline(
+            parser = DefaultBankNotificationParser(),
+            localCategoryResolver = ClassifyExpenseLocallyUseCase(repo),
+            repository = repo,
+            postIngestionHook = NoOpPostIngestionHook(),
+        )
+        val permission = FakePermissionChecker(enabled = false)
+        // Production default: SupportedSources.findVerifiedByPackage (all 5 unverified until device verification).
+        val handler = BankNotificationListenerHandler(permission, pipeline)
+
+        var payloadReads = 0
+        val deniedResult = handler.handleNotification(
+            packageName = SupportedSources.VIETCOMBANK.packageName,
+            notificationKey = "0|com.VCB|1",
+            postedAtEpochMs = 1_765_684_800_000L,
+            readPayload = {
+                payloadReads++
+                "VCB" to "SD TK 12345678 -45,000 VND. Highlands Coffee"
+            },
+        )
+        assertEquals(IngestionResult.Ignored, deniedResult)
+        assertEquals(0, payloadReads)
+
+        // Even with permission enabled, unverified sources & unknown apps must NOT have payload read.
+        permission.enabled = true
+        for (pkg in SupportedSources.all.map { it.packageName } + "vn.com.vng.zalopay") {
+            val res = handler.handleNotification(
+                packageName = pkg,
+                notificationKey = "0|$pkg|2",
+                postedAtEpochMs = 1_765_684_800_000L,
+                readPayload = {
+                    payloadReads++
+                    "App" to "Thanh toán 45.000đ"
+                },
+            )
+            assertEquals(IngestionResult.Ignored, res)
+        }
+        assertEquals(0, payloadReads)
+        assertEquals(0, repo.observeTransactions(LedgerType.LIVE).first().size)
+    }
+
+    @Test
+    fun scenarioA2GrantAndRevokeControlsVerifiedSourceIngestion() = runTest {
+        val repo = FakeRepo()
+        val pipeline = NotificationIngestionPipeline(
+            parser = DefaultBankNotificationParser(),
+            localCategoryResolver = ClassifyExpenseLocallyUseCase(repo),
+            repository = repo,
+            postIngestionHook = NoOpPostIngestionHook(),
+        )
+        val permission = FakePermissionChecker(enabled = false)
+        val testAllowlist = mapOf(SupportedSources.VIETCOMBANK.packageName to SupportedSources.VIETCOMBANK)
+        val handler = BankNotificationListenerHandler(
+            permissionChecker = permission,
+            ingestionPipeline = pipeline,
+            verifiedSourceLookup = { pkg -> testAllowlist[pkg] },
+        )
+
+        var payloadReads = 0
+        // 1. Permission disabled -> ignored without reading payload
+        assertEquals(
+            IngestionResult.Ignored,
+            handler.handleNotification(
+                packageName = SupportedSources.VIETCOMBANK.packageName,
+                notificationKey = "0|com.VCB|10",
+                postedAtEpochMs = 1_765_684_800_000L,
+                readPayload = {
+                    payloadReads++
+                    "VCB Digibank" to "SD TK 9999000011 -45,000 VND. Ref VCB.10. Highlands Coffee"
+                },
+            ),
+        )
+        assertEquals(0, payloadReads)
+
+        // 2. Grant permission -> verified source ingests once, replay deduplicates
+        permission.enabled = true
+        val first = handler.handleNotification(
+            packageName = SupportedSources.VIETCOMBANK.packageName,
+            notificationKey = "0|com.VCB|11",
+            postedAtEpochMs = 1_765_684_860_000L,
+            readPayload = {
+                payloadReads++
+                "VCB Digibank" to "SD TK 9999000011 -45,000 VND. Ref VCB.11. Highlands Coffee"
+            },
+        )
+        assertTrue(first is IngestionResult.Inserted)
+        assertEquals(1, payloadReads)
+
+        val replay = handler.handleNotification(
+            packageName = SupportedSources.VIETCOMBANK.packageName,
+            notificationKey = "0|com.VCB|11",
+            postedAtEpochMs = 1_765_684_860_000L,
+            readPayload = {
+                payloadReads++
+                "VCB Digibank" to "SD TK 9999000011 -45,000 VND. Ref VCB.11. Highlands Coffee"
+            },
+        )
+        assertEquals(IngestionResult.Duplicate, replay)
+
+        // 3. Revoke permission -> new notification is ignored without reading payload
+        permission.enabled = false
+        val afterRevoke = handler.handleNotification(
+            packageName = SupportedSources.VIETCOMBANK.packageName,
+            notificationKey = "0|com.VCB|12",
+            postedAtEpochMs = 1_765_684_920_000L,
+            readPayload = {
+                payloadReads++
+                "VCB Digibank" to "SD TK 9999000011 -55,000 VND. Ref VCB.12. Cơm tấm"
+            },
+        )
+        assertEquals(IngestionResult.Ignored, afterRevoke)
+        assertEquals(2, payloadReads)
+        assertEquals(1, repo.observeTransactions(LedgerType.LIVE).first().size)
+    }
+}
