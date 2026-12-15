@@ -22,18 +22,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.FilterListOff
-import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,14 +43,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -136,26 +129,16 @@ fun TransactionLedgerScreen(
                 )
                 if (uiState.activeLedger == LedgerType.DEMO) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RectangleShape,
                         color = MoneySaverTheme.colors.warningContainer,
+                        border = BorderStroke(1.dp, MoneySaverTheme.colors.warning.copy(alpha = 0.55f)),
                     ) {
-                        Row(
+                        Text(
+                            text = "DEMO",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MoneySaverTheme.colors.warning,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Science,
-                                contentDescription = null,
-                                tint = MoneySaverTheme.colors.warning,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "DEMO",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MoneySaverTheme.colors.warning,
-                            )
-                        }
+                        )
                     }
                 }
             }
@@ -168,12 +151,6 @@ fun TransactionLedgerScreen(
                     },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.FilterListOff,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
                     Text("Xóa bộ lọc")
                 }
             }
@@ -202,7 +179,7 @@ fun TransactionLedgerScreen(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(4.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = MoneySaverTheme.colors.border,
@@ -237,7 +214,7 @@ fun TransactionLedgerScreen(
                             modifier = Modifier.size(16.dp),
                         )
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(4.dp),
                 )
             }
 
@@ -253,7 +230,7 @@ fun TransactionLedgerScreen(
                             modifier = Modifier.size(16.dp),
                         )
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(4.dp),
                 )
             }
 
@@ -261,7 +238,7 @@ fun TransactionLedgerScreen(
                 selected = uiState.filter.direction == null,
                 onClick = { viewModel.onDirectionFilterChange(null) },
                 label = { Text("Tất cả") },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(4.dp),
             )
             FilterChip(
                 selected = uiState.filter.direction == TransactionDirection.EXPENSE,
@@ -270,7 +247,7 @@ fun TransactionLedgerScreen(
                     viewModel.onDirectionFilterChange(next)
                 },
                 label = { Text("Chi tiêu") },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(4.dp),
             )
             FilterChip(
                 selected = uiState.filter.direction == TransactionDirection.INCOME,
@@ -279,40 +256,26 @@ fun TransactionLedgerScreen(
                     viewModel.onDirectionFilterChange(next)
                 },
                 label = { Text("Thu nhập") },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(4.dp),
             )
             FilterChip(
                 selected = uiState.filter.datePreset != LedgerDatePreset.ALL,
                 onClick = { showDateSheet = true },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.CalendarMonth,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                },
                 label = {
                     Text(
                         if (uiState.filter.datePreset == LedgerDatePreset.ALL) "Thời gian"
                         else uiState.filter.datePreset.labelVi,
                     )
                 },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(4.dp),
             )
             FilterChip(
                 selected = uiState.filter.category != null,
                 onClick = { showCategorySheet = true },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Category,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                },
                 label = {
                     Text(uiState.filter.category?.displayNameVi ?: "Danh mục")
                 },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(4.dp),
             )
         }
 
@@ -327,7 +290,6 @@ fun TransactionLedgerScreen(
             ) {
                 if (uiState.hasAnyTransactionsInLedger && activeFilterCount > 0) {
                     MoneyEmptyState(
-                        icon = Icons.Rounded.Search,
                         title = "Không tìm thấy giao dịch",
                         subtitle = "Thử thay đổi từ khóa hoặc xóa bộ lọc đang áp dụng.",
                         actionLabel = "Xóa bộ lọc",
@@ -338,7 +300,6 @@ fun TransactionLedgerScreen(
                     )
                 } else {
                     MoneyEmptyState(
-                        icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                         title = "Chưa có giao dịch nào trong sổ",
                         subtitle = "Bạn có thể cấp quyền đọc thông báo ngân hàng hoặc nhấn + để thêm giao dịch thủ công.",
                         actionLabel = "Thêm giao dịch",
@@ -392,8 +353,9 @@ fun TransactionLedgerScreen(
                             viewModel.onDatePresetChange(preset)
                             showDateSheet = false
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RectangleShape,
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MoneySaverTheme.colors.subtleSurface,
+                        border = BorderStroke(1.dp, MoneySaverTheme.colors.border),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
@@ -445,8 +407,9 @@ fun TransactionLedgerScreen(
                             viewModel.onCategoryFilterChange(if (selected) null else category)
                             showCategorySheet = false
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RectangleShape,
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MoneySaverTheme.colors.subtleSurface,
+                        border = BorderStroke(1.dp, MoneySaverTheme.colors.border),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -454,7 +417,7 @@ fun TransactionLedgerScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            CategoryIconBadge(category = category, size = 36.dp, iconSize = 18.dp, cornerRadius = 10.dp)
+                            CategoryIconBadge(category = category, size = 34.dp)
                             Text(
                                 text = category.displayNameVi,
                                 style = MaterialTheme.typography.titleSmall,
@@ -509,10 +472,10 @@ private fun DayGroupCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RectangleShape,
         color = MoneySaverTheme.colors.cardSurface,
         border = BorderStroke(1.dp, MoneySaverTheme.colors.border),
-        shadowElevation = if (MoneySaverTheme.colors.isDark) 0.dp else 1.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Day header with daily total

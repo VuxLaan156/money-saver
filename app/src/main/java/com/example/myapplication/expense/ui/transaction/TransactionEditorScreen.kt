@@ -6,9 +6,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,10 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AccessTime
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -146,7 +144,7 @@ fun TransactionEditorScreen(
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 0.dp,
-                shadowElevation = 6.dp,
+                shadowElevation = 0.dp,
             ) {
                 Column(
                     modifier = Modifier
@@ -158,7 +156,7 @@ fun TransactionEditorScreen(
                     Button(
                         onClick = viewModel::save,
                         enabled = !uiState.isSubmitting,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(4.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
@@ -207,7 +205,7 @@ fun TransactionEditorScreen(
                             AssistChip(
                                 onClick = { viewModel.applyQuickAmount(amount) },
                                 label = { Text(label) },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(4.dp),
                             )
                         }
                     }
@@ -220,28 +218,24 @@ fun TransactionEditorScreen(
                 SegmentedButton(
                     selected = isExpense,
                     onClick = { viewModel.onDirectionChange(TransactionDirection.EXPENSE) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowUpward,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = 0,
+                        count = 2,
+                        baseShape = RoundedCornerShape(4.dp),
+                    ),
+                    icon = {},
                     label = { Text("Chi tiêu") },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 )
                 SegmentedButton(
                     selected = !isExpense,
                     onClick = { viewModel.onDirectionChange(TransactionDirection.INCOME) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowDownward,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = 1,
+                        count = 2,
+                        baseShape = RoundedCornerShape(4.dp),
+                    ),
+                    icon = {},
                     label = { Text("Thu nhập") },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 )
@@ -298,7 +292,7 @@ fun TransactionEditorScreen(
                     placeholder = { Text("VD: Highlands Coffee, Grab, Tiền trọ...") },
                     isError = uiState.errorMessage?.contains("mô tả") == true,
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(4.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -316,14 +310,12 @@ fun TransactionEditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     DateTimeChipButton(
-                        icon = Icons.Rounded.CalendarToday,
-                        text = VndFormatter.formatDateOnly(uiState.occurredAt),
+                        text = "Ngày: ${VndFormatter.formatDateOnly(uiState.occurredAt)}",
                         onClick = { showDatePicker = true },
                         modifier = Modifier.weight(1f),
                     )
                     DateTimeChipButton(
-                        icon = Icons.Rounded.AccessTime,
-                        text = VndFormatter.formatTimeOnly(uiState.occurredAt),
+                        text = "Giờ: ${VndFormatter.formatTimeOnly(uiState.occurredAt)}",
                         onClick = { showTimePicker = true },
                         modifier = Modifier.weight(0.8f),
                     )
@@ -331,11 +323,18 @@ fun TransactionEditorScreen(
             }
 
             uiState.errorMessage?.let { err ->
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MoneySaverTheme.colors.expenseContainer,
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .background(MoneySaverTheme.colors.expenseContainer),
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .fillMaxHeight()
+                            .background(MoneySaverTheme.colors.expense),
+                    )
                     Text(
                         text = err,
                         color = MoneySaverTheme.colors.expense,
@@ -352,13 +351,6 @@ fun TransactionEditorScreen(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = null,
-                        tint = MoneySaverTheme.colors.expense,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Xóa giao dịch",
                         color = MoneySaverTheme.colors.expense,
@@ -482,7 +474,7 @@ private fun CategorySelectionGrid(
                     val spec = category.uiSpec()
                     Surface(
                         onClick = { onSelectCategory(category) },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(4.dp),
                         color = if (selected) {
                             spec.containerColor(MoneySaverTheme.colors.isDark)
                         } else {
@@ -531,29 +523,21 @@ private fun CategorySelectionGrid(
 
 @Composable
 private fun DateTimeChipButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(4.dp),
         color = MoneySaverTheme.colors.subtleSurface.copy(alpha = 0.5f),
         border = BorderStroke(1.dp, MoneySaverTheme.colors.border),
         modifier = modifier.defaultMinSize(minHeight = 48.dp),
     ) {
-        Row(
+        Box(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),

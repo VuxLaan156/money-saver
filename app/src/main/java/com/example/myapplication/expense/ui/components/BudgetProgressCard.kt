@@ -6,25 +6,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.ReportProblem
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -32,9 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.expense.domain.model.BudgetAlertLevel
@@ -104,14 +94,9 @@ fun BudgetProgressCard(
             } else if (editable) {
                 FilledTonalButton(
                     onClick = onEditClick,
+                    shape = RoundedCornerShape(4.dp),
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
                     Text("Đặt hạn mức")
                 }
             }
@@ -136,15 +121,13 @@ fun BudgetProgressCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .height(6.dp)
                     .background(colors.subtleSurface),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(animatedProgress)
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .height(6.dp)
                         .background(barColor),
                 )
             }
@@ -156,9 +139,8 @@ fun BudgetProgressCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val (badgeIcon, badgeBg, badgeFg) = alertBadgeStyle(status.alertLevel)
+                val (badgeBg, badgeFg) = alertBadgeStyle(status.alertLevel)
                 BudgetAlertBadge(
-                    icon = badgeIcon,
                     text = status.alertLevel.displayNameVi,
                     background = badgeBg,
                     contentColor = badgeFg,
@@ -189,20 +171,14 @@ fun BudgetProgressCard(
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(4.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text("Sửa hạn mức")
                     }
                     OutlinedButton(
                         onClick = onRemoveClick,
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(4.dp),
                     ) {
                         Text(
                             text = "Gỡ hạn mức",
@@ -217,7 +193,6 @@ fun BudgetProgressCard(
 
 @Composable
 fun BudgetAlertBadge(
-    icon: ImageVector,
     text: String,
     background: Color,
     contentColor: Color,
@@ -225,49 +200,36 @@ fun BudgetAlertBadge(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(background)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .height(IntrinsicSize.Min)
+            .background(background),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(14.dp),
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(contentColor),
         )
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = contentColor,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }
 
 @Composable
-fun alertBadgeStyle(level: BudgetAlertLevel): Triple<ImageVector, Color, Color> {
+fun alertBadgeStyle(level: BudgetAlertLevel): Pair<Color, Color> {
     val colors = MoneySaverTheme.colors
     return when (level) {
-        BudgetAlertLevel.NORMAL -> Triple(
-            Icons.Rounded.CheckCircle,
-            MaterialTheme.colorScheme.primaryContainer,
-            MaterialTheme.colorScheme.primary,
-        )
-        BudgetAlertLevel.NEAR -> Triple(
-            Icons.Rounded.WarningAmber,
-            colors.warningContainer,
-            colors.warning,
-        )
-        BudgetAlertLevel.REACHED -> Triple(
-            Icons.Rounded.ErrorOutline,
-            colors.warningContainer,
-            colors.warning,
-        )
-        BudgetAlertLevel.OVER -> Triple(
-            Icons.Rounded.ReportProblem,
-            colors.expenseContainer,
-            colors.expense,
-        )
+        BudgetAlertLevel.NORMAL ->
+            MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.primary
+        BudgetAlertLevel.NEAR ->
+            colors.warningContainer to colors.warning
+        BudgetAlertLevel.REACHED ->
+            colors.warningContainer to colors.warning
+        BudgetAlertLevel.OVER ->
+            colors.expenseContainer to colors.expense
     }
 }

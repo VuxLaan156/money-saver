@@ -27,17 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.NotificationsNone
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,9 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -105,7 +94,6 @@ fun SettingsScreen(
         // Section 1: Tự động hóa
         SettingsSectionGroup(title = "Tự động hóa") {
             SettingsActionRow(
-                icon = Icons.Rounded.NotificationsNone,
                 title = "Quyền đọc thông báo",
                 subtitle = if (uiState.notificationPermissionGranted) {
                     "Đã cấp quyền đọc từ nguồn hỗ trợ"
@@ -129,7 +117,6 @@ fun SettingsScreen(
             )
             SettingsDivider()
             SettingsSwitchRow(
-                icon = Icons.Rounded.AutoAwesome,
                 title = "Phân loại AI",
                 subtitle = "Mặc định tắt. Chỉ gửi mô tả đã làm sạch cho khoản chi chưa phân loại; không gửi số tiền hay dữ liệu demo.",
                 checked = uiState.aiSettings.enabled,
@@ -144,8 +131,6 @@ fun SettingsScreen(
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SettingsRowIcon(icon = Icons.Rounded.AccountBalance)
-                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Nguồn thông báo được hỗ trợ",
@@ -168,7 +153,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 48.dp, top = 4.dp, bottom = 4.dp),
+                        .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     uiState.supportedSources.forEach { source ->
@@ -191,7 +176,6 @@ fun SettingsScreen(
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
                                     .background(
                                         if (source.verified) MaterialTheme.colorScheme.primaryContainer
                                         else MoneySaverTheme.colors.subtleSurface,
@@ -207,7 +191,6 @@ fun SettingsScreen(
         // Section 2: Ngân sách
         SettingsSectionGroup(title = "Ngân sách") {
             SettingsActionRow(
-                icon = Icons.Rounded.NotificationsActive,
                 title = "Quyền gửi cảnh báo",
                 subtitle = "Nhắc khi chi tiêu đạt 80%, 100% hoặc vượt hạn mức tháng",
                 statusText = if (uiState.canPostBudgetAlerts) "Đang bật" else "Đang tắt",
@@ -232,7 +215,6 @@ fun SettingsScreen(
             )
             SettingsDivider()
             SettingsSwitchRow(
-                icon = Icons.Rounded.Schedule,
                 title = "Báo cáo tài chính 21:00",
                 subtitle = "Tự động tổng kết thu chi và gợi ý kế hoạch chi tiêu lúc 21:00 mỗi ngày",
                 checked = uiState.dailyReportEnabled,
@@ -240,7 +222,6 @@ fun SettingsScreen(
             )
             SettingsDivider()
             SettingsActionRow(
-                icon = Icons.Rounded.PhoneAndroid,
                 title = "Báo cáo tài chính hôm nay",
                 subtitle = if (uiState.canPostBudgetAlerts) {
                     "Xem ngay bảng tổng kết và lời khuyên chi tiêu hôm nay"
@@ -256,24 +237,17 @@ fun SettingsScreen(
 
         // Section 3: Giao diện
         SettingsSectionGroup(title = "Giao diện") {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 10.dp),
-            ) {
-                SettingsRowIcon(icon = Icons.Rounded.DarkMode)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "Chế độ hiển thị",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = uiState.themeMode.labelVi,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Column(modifier = Modifier.padding(bottom = 10.dp)) {
+                Text(
+                    text = "Chế độ hiển thị",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = uiState.themeMode.labelVi,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 val modes = listOf(
@@ -285,7 +259,11 @@ fun SettingsScreen(
                     SegmentedButton(
                         selected = uiState.themeMode == mode,
                         onClick = { viewModel.setThemeMode(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = modes.size,
+                            baseShape = RoundedCornerShape(4.dp),
+                        ),
                         label = { Text(label, maxLines = 1) },
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     )
@@ -296,33 +274,27 @@ fun SettingsScreen(
         // Section 4: Quyền riêng tư
         SettingsSectionGroup(title = "Quyền riêng tư") {
             SettingsSwitchRow(
-                icon = Icons.Rounded.VisibilityOff,
                 title = "Ẩn số tiền",
                 subtitle = "Che các con số thu chi và hạn mức trên màn hình chính",
                 checked = uiState.hideAmounts,
                 onCheckedChange = viewModel::setHideAmounts,
             )
             SettingsDivider()
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                SettingsRowIcon(icon = Icons.Rounded.Shield)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Dữ liệu lưu trên thiết bị",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "Sổ giao dịch, hạn mức và quy tắc phân loại chỉ lưu cục bộ trên máy, không tự động sao lưu đám mây.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    text = "Dữ liệu lưu trên thiết bị",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Sổ giao dịch, hạn mức và quy tắc phân loại chỉ lưu cục bộ trên máy, không tự động sao lưu đám mây.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
@@ -352,26 +324,7 @@ private fun SettingsSectionGroup(
 }
 
 @Composable
-private fun SettingsRowIcon(icon: ImageVector) {
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(MoneySaverTheme.colors.subtleSurface),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-@Composable
 private fun SettingsActionRow(
-    icon: ImageVector,
     title: String,
     subtitle: String,
     statusText: String,
@@ -387,8 +340,6 @@ private fun SettingsActionRow(
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingsRowIcon(icon = icon)
-        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -407,7 +358,6 @@ private fun SettingsActionRow(
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
             color = statusTextColor,
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
                 .background(statusContainerColor)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         )
@@ -423,7 +373,6 @@ private fun SettingsActionRow(
 
 @Composable
 private fun SettingsSwitchRow(
-    icon: ImageVector,
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -436,8 +385,6 @@ private fun SettingsSwitchRow(
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingsRowIcon(icon = icon)
-        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
