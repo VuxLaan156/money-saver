@@ -92,6 +92,13 @@ class NotificationIngestionDeduplicationTest {
             updated
         }
 
+        override suspend fun applyAiClassificationIfUnchanged(
+            transactionId: String,
+            ledger: LedgerType,
+            category: ExpenseCategory,
+            expectedEditVersion: Int,
+        ): Boolean = false
+
         override suspend fun deleteTransaction(id: String): Boolean = mutex.withLock {
             // Keep processedKeys intact so replays after delete do NOT re-insert (FR-003).
             val before = transactions.value.size

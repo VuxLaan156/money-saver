@@ -1,13 +1,13 @@
 package com.example.myapplication.expense.di
 
-import com.example.myapplication.expense.data.repository.DefaultLocalCategoryResolver
+import com.example.myapplication.expense.data.remote.AiClassificationCoordinator
 import com.example.myapplication.expense.data.repository.LocalCategoryResolver
-import com.example.myapplication.expense.data.repository.NoOpPostIngestionHook
 import com.example.myapplication.expense.data.repository.PostIngestionHook
 import com.example.myapplication.expense.data.service.AndroidNotificationPermissionChecker
 import com.example.myapplication.expense.data.service.BankNotificationParser
 import com.example.myapplication.expense.data.service.DefaultBankNotificationParser
 import com.example.myapplication.expense.data.service.NotificationPermissionChecker
+import com.example.myapplication.expense.domain.usecase.ClassifyExpenseLocallyUseCase
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -33,12 +33,12 @@ abstract class ExpenseServiceModule {
     @Binds
     @Singleton
     abstract fun bindLocalCategoryResolver(
-        impl: DefaultLocalCategoryResolver,
+        impl: ClassifyExpenseLocallyUseCase,
     ): LocalCategoryResolver
 
     @Binds
     @Singleton
     abstract fun bindPostIngestionHook(
-        impl: NoOpPostIngestionHook,
+        impl: AiClassificationCoordinator,
     ): PostIngestionHook
 }
