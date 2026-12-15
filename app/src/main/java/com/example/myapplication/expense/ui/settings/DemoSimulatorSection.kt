@@ -1,5 +1,9 @@
 package com.example.myapplication.expense.ui.settings
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,7 +26,10 @@ import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsPaused
+import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -44,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myapplication.expense.debug.DemoFeatureConfig
 import com.example.myapplication.expense.ui.components.FinancialSurfaceCard
@@ -59,6 +67,16 @@ fun DemoSimulatorSection(
     if (!DemoFeatureConfig.IS_DEMO_SIMULATOR_AVAILABLE) return
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var simulatorExpanded by remember { mutableStateOf(false) }
+
+    val requestPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        viewModel.refreshNotificationPermission()
+    }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshNotificationPermission()
+        onPauseOrDispose {}
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -133,6 +151,85 @@ fun DemoSimulatorSection(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(if (uiState.isGenerating) "Đang tạo dữ liệu..." else "Tạo dữ liệu mẫu")
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 12.dp),
+                color = MoneySaverTheme.colors.border.copy(alpha = 0.65f),
+            )
+
+            // Video Demo Scenario Section
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayCircleOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = "Kịch bản quay video demo thông báo",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+
+                if (!uiState.canPostNotifications && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    FilledTonalButton(
+                        onClick = { requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsActive,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Cấp quyền thông báo trước khi quay")
+                    }
+                }
+
+                FilledTonalButton(
+                    onClick = { viewModel.simulateCategorizedTransfer(onShowMessage) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text("1. CK tự phân loại (-30.000 ₫ · Cơm tấm)")
+                }
+
+                FilledTonalButton(
+                    onClick = { viewModel.simulateLocalShopTransfer(onShowMessage) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text("2. CK Tiệm cô Lan (-35.000 ₫ · Chưa rõ / Tự học)")
+                }
+
+                FilledTonalButton(
+                    onClick = { viewModel.triggerDailyReportNow(onShowMessage) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Schedule,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("3. Gửi ngay báo cáo tài chính 21:00")
+                }
             }
 
             HorizontalDivider(

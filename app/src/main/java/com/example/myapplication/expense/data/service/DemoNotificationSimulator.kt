@@ -10,6 +10,7 @@ import com.example.myapplication.expense.domain.model.LedgerType
 import com.example.myapplication.expense.domain.model.NotificationEnvelope
 import com.example.myapplication.expense.domain.model.SupportedSources
 import com.example.myapplication.expense.domain.model.TransactionOrigin
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalTime
 import java.util.concurrent.atomic.AtomicLong
@@ -48,6 +49,7 @@ class DemoNotificationSimulator @Inject constructor(
     private val pipeline: NotificationIngestionPipeline,
     private val repository: ExpenseRepository,
     private val settingsStore: ExpenseSettingsStore,
+    private val feedbackNotifier: TransactionFeedbackNotifier = NoOpTransactionFeedbackNotifier,
 ) {
     private val sequence = AtomicLong(1L)
 
@@ -81,6 +83,65 @@ class DemoNotificationSimulator @Inject constructor(
 
     suspend fun resetDemoData() {
         repository.resetDemoLedger()
+    }
+
+    /**
+     * Step 1 for demo recording: emits a simulated bank alert (-30.000đ Cơm tấm Sài Gòn),
+     * waits briefly, then records via the pipeline and posts Money Saver's categorized notification.
+     */
+    suspend fun simulateCategorizedTransferVideoStep(
+        nowEpochMs: Long = System.currentTimeMillis(),
+        bankPreviewDelayMs: Long = 1_200L,
+    ): IngestionResult {
+        settingsStore.setActiveLedger(LedgerType.DEMO)
+        val seq = sequence.getAndIncrement()
+        val body = "SD TK 9999000011 -30,000 VND. SD 2,170,000 VND. Ref DEMO.$seq. Cơm tấm Sài Gòn"
+        feedbackNotifier.postSimulatedBankNotification("VCB Digibank (Demo)", body)
+        if (bankPreviewDelayMs > 0L) delay(bankPreviewDelayMs)
+        val envelope = NotificationEnvelope(
+            ledger = LedgerType.DEMO,
+            origin = TransactionOrigin.SIMULATED,
+            packageName = SupportedSources.VIETCOMBANK.packageName,
+            notificationKey = "demo|video|cat|$seq",
+            postedAtEpochMs = nowEpochMs,
+            title = "VCB Digibank (Demo)",
+            text = body,
+        )
+        val result = pipeline.process(envelope)
+        if (result is IngestionResult.Inserted) {
+            feedbackNotifier.notifyTransactionRecorded(result.transaction)
+        }
+        return result
+    }
+
+    /**
+     * Step 2 & 3 for demo recording: emits a simulated bank alert for an unknown local shop ("Tiệm cô Lan").
+     * - First time: Money Saver saves as UNCATEGORIZED and posts an interactive notification with quick-pick actions.
+     * - After the user picks a category (from notification or app), next occurrence auto-categorizes via MEMORY.
+     */
+    suspend fun simulateLocalShopTransferVideoStep(
+        nowEpochMs: Long = System.currentTimeMillis(),
+        bankPreviewDelayMs: Long = 1_200L,
+    ): IngestionResult {
+        settingsStore.setActiveLedger(LedgerType.DEMO)
+        val seq = sequence.getAndIncrement()
+        val body = "SD TK 9999000011 -35,000 VND. SD 2,135,000 VND. Ref DEMO.$seq. Tiệm cô Lan"
+        feedbackNotifier.postSimulatedBankNotification("VCB Digibank (Demo)", body)
+        if (bankPreviewDelayMs > 0L) delay(bankPreviewDelayMs)
+        val envelope = NotificationEnvelope(
+            ledger = LedgerType.DEMO,
+            origin = TransactionOrigin.SIMULATED,
+            packageName = SupportedSources.VIETCOMBANK.packageName,
+            notificationKey = "demo|video|local|$seq",
+            postedAtEpochMs = nowEpochMs,
+            title = "VCB Digibank (Demo)",
+            text = body,
+        )
+        val result = pipeline.process(envelope)
+        if (result is IngestionResult.Inserted) {
+            feedbackNotifier.notifyTransactionRecorded(result.transaction)
+        }
+        return result
     }
 
     /**

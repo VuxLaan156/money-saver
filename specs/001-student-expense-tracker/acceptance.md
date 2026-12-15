@@ -1,26 +1,34 @@
-# Money Saver · Review tích hợp ngày 15/12/2026
+# Money Saver · Hồ sơ đối chiếu nghiệm thu (cập nhật 15/12/2026)
 
-Nhánh local `codex/money-saver-review` kế thừa cả sáu nhánh tính năng. Điểm nghiệm thu 80/100 tính theo 16 trong 20 task, mỗi task 5 điểm. Bốn task chưa đủ bằng chứng nhận 0 điểm dù đã có mã nguồn.
+Nhánh kiểm chứng bổ sung: `feat/08-acceptance-gaps` (tiếp nối `feat/07-ui-ux-redesign` đã hợp nhất vào `main`).
 
-| Nhánh | Kết quả review và kiểm chứng |
-| --- | --- |
-| main · eb9be5f | Có đặc tả và app mẫu. Cả 6 commit tính năng nằm sau main. |
-| feat/01 · 96e494c | T001–T004. Đồng bộ Compose BOM 2025.05.01 để sửa lỗi FlowRow khi mở trình nhập liệu. Build thành công, xuất schema Room v2 và kiểm tra 27 mẫu của 5 nguồn. |
-| feat/02 · 00b81cb | T005, T006, T008. Sửa parser ký hiệu đ, tránh nhận nhầm phần cuối VND là nhãn ND và sửa kiểu trả về của test chống trùng. Kiểm tra phát lại đồng thời, sau khi mở lại Room và sau khi xóa. Giao diện hoạt động khi chưa cấp quyền. |
-| feat/03 · e988997 | T009–T011. Kiểm tra ưu tiên quy tắc cá nhân, thêm/sửa/xóa, từ chối số lẻ, hợp đồng API và giới hạn kích thước lúc đọc request. Bổ sung quyền Internet và cấu hình Gradle `moneySaver.classifyUrl` cho địa chỉ HTTPS kết thúc bằng dấu /. |
-| feat/04 · dd2d795 | T013–T015. Kiểm tra biên kỳ, tổng chưa phân loại, demo thu/chi, mẫu lỗi, đặt lại và thoát. Sửa điều hướng để giữ kỳ khi lọc danh mục và xóa được bộ lọc. |
-| feat/05 · 4e1c252 | T018–T019. Thử migration từ cấu trúc v1 dựng lại, giữ quy tắc cũ và thêm hạn mức. Kiểm tra đặt, sửa, gỡ hạn mức trong Compose. Bổ sung nút xin quyền gửi cảnh báo. |
-| feat/06 · 211fc60 | T017. Bổ sung kiểm thử trên Room lưu đĩa, mở lại cơ sở dữ liệu, thông báo đến trễ qua tháng, luồng giao diện và đo độ trễ. |
+## Tổng hợp kết quả chạy mới nhất
 
-## Kết quả chạy
+- **Android Build & Unit Tests (`.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest`)**: Qua **34/34** kiểm thử JVM trên 12 test suite (0 lỗi, 0 bỏ qua), gồm kiểm thử parser 5 nguồn (27 mẫu), khử trùng lặp phát lại, `BankNotificationListenerHandlerTest` (guard quyền + allowlist trước khi đọc payload), `AiClassificationCoordinatorTest` + `AiClassificationEndToEndTest` (OkHttp/Retrofit ↔ HTTP server cục bộ), `EvaluateMonthlyBudgetUseCaseTest` (ngưỡng BR-09–BR-12 và hạ mức rồi tăng lại), `PeriodAggregationTest`, `DemoSimulatorTest` và `VndFormatterAndEditorTest`.
+- **Android Instrumented Tests (`.\gradlew.bat :app:connectedDebugAndroidTest` trên Pixel 9 AVD, Android 16)**: Qua **13/13** kiểm thử trên thiết bị thật ảo hóa (0 lỗi, 0 bỏ qua):
+  - `ExampleInstrumentedTest`: 1/1
+  - `ExpenseDatabaseAcceptanceTest`: 11/11 (bao phủ Room migration v1→v2, A1, A2 qua `cmd notification allow_listener`/`disallow_listener`, A3 kể cả phản hồi AI sau khi xóa, A5 ranh giới 00:00 + Uncategorized, A7/SC-002, A8 qua đóng/mở lại Room, A9 chuyển & xóa khoản chi, A10 từ chối quyền & tách demo, A11 giao dịch trễ qua tháng, và T020 dùng `NotificationManager` thật thay thế/thu hồi khi sang tháng/chèn xóa đồng thời).
+  - `MoneySaverFlowTest`: 1/1 (luồng Compose UI end-to-end qua tất cả 5 màn hình mới + Demo + Ngân sách + Nhập/Sửa/Xóa).
+- **SC-002 Latency (A7)**: 100 sự kiện tuần tự vào Room trên Pixel 9 đạt **p95 = 9 ms** (`MoneySaverQA: SC-002 count=100 p95=9ms`) so với ngưỡng 2.000 ms.
+- **Backend FastAPI (`.\backend\.venv\Scripts\python.exe -m pytest backend\tests -v`)**: Qua **9/9** kiểm thử, bao gồm contract OpenAPI, giới hạn kích thước 413, rate limit 429, từ chối trường thừa 422, và `GeminiFlashProvider` mock transport (thiếu API key, schema đầu ra, HTTP 500, timeout).
 
-- Gradle 9.3.1, JDK 25.0.2, compile SDK 36.1. Chạy `./gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:connectedDebugAndroidTest --continue`. Qua 25 kiểm thử JVM và 7 kiểm thử Android, gồm hai bài mẫu của dự án.
-- Pixel_9 AVD, Android 16, debug, chế độ máy bay. A7 đo 100 sự kiện riêng từ khi vào pipeline đến lúc truy vấn Flow thấy bản ghi. Phần tử thứ 95 sau khi sắp xếp là **8 ms** so với ngưỡng 2.000 ms. Phép đo kết thúc ở Room, chưa đo thời gian vẽ khung hình.
-- `python -m pytest backend/tests -q` qua 7 kiểm thử với provider giả. Kiểm thử Retrofit chặn request tại OkHttp, xác nhận JSON chỉ có description đã làm sạch. Kiểm thử AI bao phủ timeout, mất mạng, phản hồi muộn, tắt rồi bật lại, dữ liệu demo và mô tả chứa email hoặc số tiền.
-- Manifest debug đóng gói có allowBackup=false. Kiểm tra hai tệp quy tắc sao lưu loại database và expense_settings.xml khỏi sao lưu và chuyển thiết bị.
+## Ma trận nghiệm thu A1–A11
 
-## Phần còn mở
+| Ca | Trạng thái | Bằng chứng kiểm chứng |
+| --- | --- | --- |
+| A1 · US1 | Đạt | `BankNotificationParserTest`, `NotificationIngestionDeduplicationTest`, `ExpenseDatabaseAcceptanceTest.scenarioA1FullMatrixSixEventsProduceExactlyThreeRecords` (6 mẫu -> đúng 3 bản ghi). |
+| A2 · US1 | Đạt (với nguồn giả lập/fixture) | `ExpenseDatabaseAcceptanceTest.scenarioA2AndroidNotificationListenerGrantAndRevoke` kiểm chứng bật/tắt `NotificationListenerService` thật trên Android 16; `BankNotificationListenerHandlerTest` kiểm chứng 0 lần đọc payload khi tắt quyền hoặc nguồn chưa xác minh và hoạt động đúng với nguồn đã xác minh. Còn chờ mẫu ẩn danh trên thiết bị thật để đổi cờ `verified = true` cho 5 app ngân hàng. |
+| A3 · US2 | Đạt | `ClassifyExpenseLocallyUseCaseTest`, `AiClassificationCoordinatorTest`, `ExpenseDatabaseAcceptanceTest.scenarioA1AndA3RoomDeduplicationPersonalLearningAndLateAiGuard` (kể cả xóa rồi AI phản hồi muộn). |
+| A4 · US2 | Đạt (HTTP nội bộ & provider giả) | `AiClassificationCoordinatorTest`, `AiClassificationEndToEndTest` (OkHttp/Retrofit ↔ `HttpServer` nội bộ), `backend/tests/test_classify_api.py` (9/9). Chỉ còn xác nhận khi triển khai server HTTPS thật với `GEMINI_API_KEY` thật. |
+| A5 · US3 | Đạt | `PeriodAggregationTest`, `ExpenseDatabaseAcceptanceTest.scenarioA5RoomPeriodBoundsAndUncategorized`. |
+| A6 · US4 | Đạt | `DemoSimulatorTest`, `MoneySaverFlowTest.offlineDemoAndManualEntry`. |
+| A7 · SC-002 | Đạt | `ExpenseDatabaseAcceptanceTest.scenarioA7Sc002Latency100SequentialEventsP95Under2Seconds` (`p95 = 9 ms`). |
+| A8 · US5 | Đạt | `EvaluateMonthlyBudgetUseCaseTest.scenarioA8ExactThresholdsAndNonRepeatingCumulativeAlerts`, `ExpenseDatabaseAcceptanceTest.scenarioA8RoomCumulativeAlertsAcrossReopen` (tích lũy 0, 1, 1, 2, 3, 3 qua mở lại DB). |
+| A9 · US5 | Đạt | `EvaluateMonthlyBudgetUseCaseTest`, `ExpenseDatabaseAcceptanceTest.scenarioA8AndA9RoomBudgetTransitionsAcrossEditAndDelete`. |
+| A10 · US5 | Đạt | `EvaluateMonthlyBudgetUseCaseTest`, `ExpenseDatabaseAcceptanceTest.scenarioA10RoomRemoveLimitNextMonthDemoAndDeniedPermission`, `MoneySaverFlowTest`. |
+| A11 · US1, US5 | Đạt | `EvaluateMonthlyBudgetUseCaseTest`, `ExpenseDatabaseAcceptanceTest.delayedExpenseUsesTransactionMonthAndMissingDateUsesReceiptMonth`. |
 
-- **T007 và T016**. Vietcombank, Techcombank, MB Bank, BIDV và MoMo đã qua mẫu tổng hợp. Chưa có nguồn được xác minh trên thiết bị thật. Listener chỉ nhận nguồn đã xác minh nên hiện cả năm nguồn đều tắt trong sổ thật. Còn kiểm tra A2 với cấp và thu hồi quyền cùng mẫu đã ẩn danh từ từng ứng dụng.
-- **T012**. Cần xác nhận luồng Android đến máy chủ HTTPS thực và Gemini. Địa chỉ mặc định api.moneysaver.local là cấu hình mẫu. Các kiểm thử hiện dùng provider giả và interceptor.
-- **T020**. Đã qua kiểm thử các ngưỡng, chuyển danh mục, xóa, demo và giao dịch trễ. Còn kiểm tra gửi và thu hồi thông báo hệ thống khi thay đổi quyền, cập nhật đồng thời và sang tháng.
+## Task hoàn thiện bổ sung
+
+- **T020 (Đạt — `[X]`)**: Bổ sung tag theo tháng/danh mục cho `AndroidBudgetAlertNotifier`, tự thu hồi thông báo tháng cũ (`cancelStaleMonthAlerts`), đồng bộ khi mở màn Ngân sách, và khóa `alertDispatchMutex` + kiểm tra lại trạng thái Room mới nhất trước khi gửi/hủy thông báo để chống stale khi cập nhật đồng thời; kiểm chứng trên `NotificationManager` thật của Android 16.
+- **T007 & T012 & T016**: Đã hoàn thiện toàn bộ hạ tầng kiểm thử và cơ chế an toàn trong mã nguồn; chỉ giữ mở phần phụ thuộc bên ngoài (xác minh package/mẫu ẩn danh của 5 app ngân hàng thật trên thiết bị thật và chạy với `GEMINI_API_KEY` + HTTPS backend thật).

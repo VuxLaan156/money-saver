@@ -22,6 +22,7 @@ interface BudgetAlertNotifier {
     fun hasPostNotificationPermission(): Boolean
     fun dispatch(action: BudgetNotificationAction)
     fun cancelForCategory(yearMonth: String, category: ExpenseCategory)
+    fun cancelStaleMonthAlerts(currentYearMonth: String) = Unit
 }
 
 @Singleton
@@ -49,8 +50,28 @@ class AndroidBudgetAlertNotifier @Inject constructor(
     }
 
     override fun cancelForCategory(yearMonth: String, category: ExpenseCategory) {
-        NotificationManagerCompat.from(context)
-            .cancel(notificationIdFor(yearMonth, category))
+        val id = notificationIdFor(yearMonth, category)
+        val tag = notificationTagFor(yearMonth, category)
+        val manager = NotificationManagerCompat.from(context)
+        runCatching {
+            manager.cancel(tag, id)
+            manager.cancel(id)
+        }
+    }
+
+    override fun cancelStaleMonthAlerts(currentYearMonth: String) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        runCatching {
+            for (sbn in manager.activeNotifications) {
+                val tag = sbn.tag ?: continue
+                if (!tag.startsWith(NOTIFICATION_TAG_PREFIX)) continue
+                val parts = tag.split("|")
+                if (parts.size >= 3 && parts[1] != currentYearMonth) {
+                    manager.cancel(tag, sbn.id)
+                }
+            }
+        }
     }
 
     private fun postAlert(action: BudgetNotificationAction.PostAlert) {
@@ -78,12 +99,16 @@ class AndroidBudgetAlertNotifier @Inject constructor(
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setOnlyAlertOnce(false)
             .setAutoCancel(true)
             .build()
 
         runCatching {
-            NotificationManagerCompat.from(context)
-                .notify(notificationIdFor(action.yearMonth, action.category), notification)
+            NotificationManagerCompat.from(context).notify(
+                notificationTagFor(action.yearMonth, action.category),
+                notificationIdFor(action.yearMonth, action.category),
+                notification,
+            )
         }
     }
 
@@ -104,6 +129,10 @@ class AndroidBudgetAlertNotifier @Inject constructor(
 
     companion object {
         const val CHANNEL_ID = "money_saver_budget_alerts"
+        const val NOTIFICATION_TAG_PREFIX = "money_saver_budget|"
+
+        fun notificationTagFor(yearMonth: String, category: ExpenseCategory): String =
+            "$NOTIFICATION_TAG_PREFIX$yearMonth|${category.name}"
 
         fun notificationIdFor(yearMonth: String, category: ExpenseCategory): Int =
             ("budget|$yearMonth|${category.name}").hashCode()

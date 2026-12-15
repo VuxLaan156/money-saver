@@ -13,6 +13,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
@@ -48,6 +52,8 @@ class AiClassificationCoordinator @Inject constructor(
         capacity = MAX_QUEUE_SIZE,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
+    private val _pendingTransactionIds = MutableStateFlow<Set<String>>(emptySet())
+    val pendingTransactionIds: StateFlow<Set<String>> = _pendingTransactionIds.asStateFlow()
 
     init {
         scope.launch {
@@ -101,27 +107,32 @@ class AiClassificationCoordinator @Inject constructor(
             return false
         }
 
-        val response = withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
-            runCatching {
-                apiService.classify(ClassifyRequestDto(description = job.sanitizedDescription))
-            }.getOrNull()
-        } ?: return false
+        _pendingTransactionIds.update { it + job.transactionId }
+        return try {
+            val response = withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
+                runCatching {
+                    apiService.classify(ClassifyRequestDto(description = job.sanitizedDescription))
+                }.getOrNull()
+            } ?: return false
 
-        // Re-verify after network reply (invalidates in-flight results if AI was toggled off/on).
-        val afterReply = settingsStore.currentAiSettings()
-        if (!afterReply.enabled || afterReply.sessionVersion != job.capturedSessionVersion) {
-            return false
+            // Re-verify after network reply (invalidates in-flight results if AI was toggled off/on).
+            val afterReply = settingsStore.currentAiSettings()
+            if (!afterReply.enabled || afterReply.sessionVersion != job.capturedSessionVersion) {
+                return false
+            }
+
+            val resolvedCategory = ExpenseCategory.fromApiName(response.category) ?: return false
+            if (!resolvedCategory.isDefinedExpense) return false
+
+            repository.applyAiClassificationIfUnchanged(
+                transactionId = job.transactionId,
+                ledger = job.ledger,
+                category = resolvedCategory,
+                expectedEditVersion = job.expectedEditVersion,
+            )
+        } finally {
+            _pendingTransactionIds.update { it - job.transactionId }
         }
-
-        val resolvedCategory = ExpenseCategory.fromApiName(response.category) ?: return false
-        if (!resolvedCategory.isDefinedExpense) return false
-
-        return repository.applyAiClassificationIfUnchanged(
-            transactionId = job.transactionId,
-            ledger = job.ledger,
-            category = resolvedCategory,
-            expectedEditVersion = job.expectedEditVersion,
-        )
     }
 
     companion object {

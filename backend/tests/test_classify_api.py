@@ -3,10 +3,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.main import create_app
-from backend.app.provider import ProviderError
+from backend.app.provider import GeminiFlashProvider, ProviderError
 from backend.app.rate_limit import RateLimitConfig, SlidingWindowRateLimiter
 from backend.app.schemas import ExpenseCategoryEnum
 
@@ -125,3 +127,68 @@ def test_openapi_enum_matches_spec_contract_file() -> None:
     expected_enum = set(contract["components"]["schemas"]["ClassifyResult"]["properties"]["category"]["enum"])
     actual_enum = {member.value for member in ExpenseCategoryEnum}
     assert actual_enum == expected_enum
+
+
+def test_gemini_provider_missing_api_key_returns_503(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    client = TestClient(create_app(provider=GeminiFlashProvider(api_key="")))
+    resp = client.post("/v1/classify", json={"description": "mua giao trinh"})
+    assert resp.status_code == 503
+    assert resp.json() == {"code": "PROVIDER_UNAVAILABLE"}
+
+
+def test_gemini_provider_sends_structured_schema_and_handles_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured_payloads: list[dict[str, object]] = []
+    real_async_client = httpx.AsyncClient
+
+    def make_client(handler):  # type: ignore[no-untyped-def]
+        transport = httpx.MockTransport(handler)
+
+        class MockedAsyncClient(real_async_client):
+            def __init__(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+                kwargs["transport"] = transport
+                super().__init__(*args, **kwargs)
+
+        return MockedAsyncClient
+
+    def ok_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        captured_payloads.append(body)
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {"content": {"parts": [{"text": json.dumps({"category": "STUDY"})}]}}
+                ]
+            },
+        )
+
+    monkeypatch.setattr(httpx, "AsyncClient", make_client(ok_handler))
+    client = TestClient(create_app(provider=GeminiFlashProvider(api_key="fake-key")))
+    resp = client.post("/v1/classify", json={"description": "mua giáo trình tiếng Anh"})
+    assert resp.status_code == 200
+    assert resp.json() == {"category": "STUDY"}
+    assert len(captured_payloads) == 1
+    sent = captured_payloads[0]
+    assert sent["generationConfig"]["responseMimeType"] == "application/json"  # type: ignore[index]
+    assert sent["contents"][0]["parts"][0]["text"] == json.dumps(  # type: ignore[index]
+        {"description": "mua giáo trình tiếng Anh"}, ensure_ascii=False
+    )
+
+    def error_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": "upstream error"})
+
+    monkeypatch.setattr(httpx, "AsyncClient", make_client(error_handler))
+    resp_err = client.post("/v1/classify", json={"description": "quán cô Ba"})
+    assert resp_err.status_code == 503
+    assert resp_err.json() == {"code": "PROVIDER_UNAVAILABLE"}
+
+    def timeout_handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timeout", request=request)
+
+    monkeypatch.setattr(httpx, "AsyncClient", make_client(timeout_handler))
+    resp_timeout = client.post("/v1/classify", json={"description": "quán cô Ba"})
+    assert resp_timeout.status_code == 503
+    assert resp_timeout.json() == {"code": "PROVIDER_UNAVAILABLE"}
