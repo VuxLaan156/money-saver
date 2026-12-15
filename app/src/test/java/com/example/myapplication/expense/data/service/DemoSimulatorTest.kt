@@ -1,0 +1,146 @@
+package com.example.myapplication.expense.data.service
+
+import com.example.myapplication.expense.data.local.ExpenseSettingsStore
+import com.example.myapplication.expense.data.remote.AiClassificationCoordinator
+import com.example.myapplication.expense.data.remote.ClassifyApiService
+import com.example.myapplication.expense.data.remote.ClassifyRequestDto
+import com.example.myapplication.expense.data.remote.ClassifyResponseDto
+import com.example.myapplication.expense.data.repository.ExpenseRepository
+import com.example.myapplication.expense.data.repository.IngestionResult
+import com.example.myapplication.expense.data.repository.NotificationIngestionPipeline
+import com.example.myapplication.expense.domain.model.AiSettings
+import com.example.myapplication.expense.domain.model.CategorySource
+import com.example.myapplication.expense.domain.model.ExpenseCategory
+import com.example.myapplication.expense.domain.model.LedgerType
+import com.example.myapplication.expense.domain.model.MerchantMapping
+import com.example.myapplication.expense.domain.model.ParsedNotification
+import com.example.myapplication.expense.domain.model.Transaction
+import com.example.myapplication.expense.domain.model.TransactionOrigin
+import com.example.myapplication.expense.domain.usecase.ClassifyExpenseLocallyUseCase
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DemoSimulatorTest {
+
+    private class FakeSettings : ExpenseSettingsStore {
+        private val ai = MutableStateFlow(AiSettings(enabled = true, sessionVersion = 1L))
+        private val ledger = MutableStateFlow(LedgerType.LIVE)
+        override val aiSettings: Flow<AiSettings> = ai.asStateFlow()
+        override val activeLedger: Flow<LedgerType> = ledger.asStateFlow()
+        override fun currentAiSettings(): AiSettings = ai.value
+        override fun setAiEnabled(enabled: Boolean): AiSettings {
+            val next = AiSettings(enabled, ai.value.sessionVersion + 1L)
+            ai.value = next
+            return next
+        }
+        override fun currentLedger(): LedgerType = ledger.value
+        override fun setActiveLedger(ledger: LedgerType) {
+            this.ledger.value = ledger
+        }
+    }
+
+    private class FakeLedgerRepo : ExpenseRepository {
+        private val items = MutableStateFlow<List<Transaction>>(emptyList())
+        private val processed = mutableSetOf<Triple<LedgerType, String, String>>()
+
+        override fun observeTransactions(ledger: LedgerType): Flow<List<Transaction>> =
+            items.map { list -> list.filter { it.ledger == ledger } }
+
+        override fun observeTransactionsInRange(
+            ledger: LedgerType,
+            startInclusiveUtcMs: Long,
+            endExclusiveUtcMs: Long,
+        ): Flow<List<Transaction>> = items.map { list ->
+            list.filter { it.ledger == ledger && it.occurredAt in startInclusiveUtcMs until endExclusiveUtcMs }
+        }
+
+        override suspend fun getTransactionById(id: String): Transaction? = items.value.firstOrNull { it.id == id }
+        override suspend fun findMerchantMapping(ledger: LedgerType, merchantKey: String): MerchantMapping? = null
+        override suspend fun ingestParsedNotification(
+            ledger: LedgerType,
+            origin: TransactionOrigin,
+            parsed: ParsedNotification,
+            category: ExpenseCategory,
+            categorySource: CategorySource,
+            processedAt: Long,
+        ): IngestionResult {
+            val key = Triple(ledger, parsed.sourceId, parsed.eventFingerprint)
+            if (!processed.add(key)) return IngestionResult.Duplicate
+            val tx = Transaction(
+                ledger = ledger,
+                origin = origin,
+                sourceId = parsed.sourceId,
+                eventFingerprint = parsed.eventFingerprint,
+                direction = parsed.direction,
+                amountVnd = parsed.amountVnd,
+                occurredAt = parsed.occurredAt,
+                description = parsed.sanitizedDescription,
+                merchantKey = parsed.merchantKey,
+                category = category,
+                categorySource = categorySource,
+            )
+            items.value = items.value + tx
+            return IngestionResult.Inserted(tx)
+        }
+
+        override suspend fun insertManualTransaction(transaction: Transaction): Transaction = transaction
+        override suspend fun updateManualTransaction(transaction: Transaction): Transaction = transaction
+        override suspend fun applyAiClassificationIfUnchanged(
+            transactionId: String,
+            ledger: LedgerType,
+            category: ExpenseCategory,
+            expectedEditVersion: Int,
+        ): Boolean = false
+        override suspend fun deleteTransaction(id: String): Boolean = false
+        override suspend fun resetDemoLedger() {
+            items.value = items.value.filterNot { it.ledger == LedgerType.DEMO }
+            processed.removeAll { it.first == LedgerType.DEMO }
+        }
+    }
+
+    @Test
+    fun scenarioA6DemoSamplesStayIsolatedFromLiveAndTriggerZeroAiCalls() = runTest {
+        val settings = FakeSettings()
+        val repo = FakeLedgerRepo()
+        var aiCalls = 0
+        val api = object : ClassifyApiService {
+            override suspend fun classify(request: ClassifyRequestDto): ClassifyResponseDto {
+                aiCalls++
+                return ClassifyResponseDto("OTHER")
+            }
+        }
+        val aiCoordinator = AiClassificationCoordinator(settings, repo, api)
+        val pipeline = NotificationIngestionPipeline(
+            parser = DefaultBankNotificationParser(),
+            localCategoryResolver = ClassifyExpenseLocallyUseCase(repo),
+            repository = repo,
+            postIngestionHook = aiCoordinator,
+        )
+        val simulator = DemoNotificationSimulator(pipeline, repo, settings)
+
+        val expResult = simulator.emitSample(DemoSampleKind.EXPENSE, 1_765_684_800_000L)
+        val incResult = simulator.emitSample(DemoSampleKind.INCOME, 1_765_684_900_000L)
+        val invResult = simulator.emitSample(DemoSampleKind.INVALID, 1_765_685_000_000L)
+
+        assertTrue(expResult is IngestionResult.Inserted)
+        assertTrue(incResult is IngestionResult.Inserted)
+        assertEquals(IngestionResult.Ignored, invResult)
+
+        assertEquals(2, repo.observeTransactions(LedgerType.DEMO).first().size)
+        assertEquals(0, repo.observeTransactions(LedgerType.LIVE).first().size)
+        assertEquals(0, aiCalls)
+
+        simulator.exitDemoMode()
+        assertEquals(LedgerType.LIVE, settings.currentLedger())
+
+        simulator.resetDemoData()
+        assertEquals(0, repo.observeTransactions(LedgerType.DEMO).first().size)
+    }
+}
