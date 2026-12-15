@@ -1,0 +1,66 @@
+{
+  "sourceId": "TECHCOMBANK",
+  "packageName": "vn.com.techcombank.bb.app",
+  "cases": [
+    {
+      "caseId": "tcb_expense_grab",
+      "kind": "EXPENSE",
+      "notificationKey": "0|vn.com.techcombank.bb.app|2001|null|10002",
+      "postedAtEpochMs": 1765685000000,
+      "title": "Techcombank Mobile",
+      "text": "Tai khoan 19038475612011 - 28.000 VND. So du: 1.800.000 VND. Noi dung: GrabBike chuyen di truong DH. Ma GD FT2634819283",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 28000,
+        "usesPostedAt": true,
+        "descriptionContains": "GrabBike",
+        "forbiddenSubstrings": ["19038475612011", "1.800.000", "FT2634819283"],
+        "merchantKey": "grab"
+      }
+    },
+    {
+      "caseId": "tcb_income_scholarship",
+      "kind": "INCOME",
+      "notificationKey": "0|vn.com.techcombank.bb.app|2002|null|10002",
+      "postedAtEpochMs": 1765689000000,
+      "title": "Techcombank Mobile",
+      "text": "Tai khoan 19038475612011 + 1.500.000 VND luc 14/12/2026 12:10. So du: 3.300.000 VND. Noi dung: Hoc bong khuyen khich hoc tap",
+      "expected": {
+        "accepted": true,
+        "direction": "INCOME",
+        "amountVnd": 1500000,
+        "occurredAtIso": "2026-12-14T12:10:00+07:00",
+        "descriptionContains": "Hoc bong khuyen khich hoc tap",
+        "forbiddenSubstrings": ["19038475612011", "3.300.000"]
+      }
+    },
+    {
+      "caseId": "tcb_ignore_balance",
+      "kind": "BALANCE_ONLY",
+      "notificationKey": "0|vn.com.techcombank.bb.app|2003|null|10002",
+      "postedAtEpochMs": 1765689100000,
+      "title": "Techcombank Mobile",
+      "text": "So du tai khoan thanh toan: 3.300.000 VND",
+      "expected": { "accepted": false }
+    },
+    {
+      "caseId": "tcb_ignore_otp",
+      "kind": "OTP",
+      "notificationKey": "0|vn.com.techcombank.bb.app|2004|null|10002",
+      "postedAtEpochMs": 1765689200000,
+      "title": "Techcombank Smart OTP",
+      "text": "Ma OTP: 773921. Tuyet doi khong cung cap cho bat ky ai.",
+      "expected": { "accepted": false }
+    },
+    {
+      "caseId": "tcb_ignore_promo",
+      "kind": "PROMO",
+      "notificationKey": "0|vn.com.techcombank.bb.app|2005|null|10002",
+      "postedAtEpochMs": 1765689300000,
+      "title": "Techcombank Mobile",
+      "text": "Tang ngay voucher 50.000 VND khi mo the thanh toan moi!",
+      "expected": { "accepted": false }
+    }
+  ]
+}

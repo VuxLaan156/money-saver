@@ -11,3 +11,12 @@
 /.env.*
 *.jks
 *.keystore
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+

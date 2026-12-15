@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "notes": "Synthetic and anonymized MVP notification fixtures. Real device verification per source is tracked in T016-T017.",
+  "sources": [
+    {
+      "sourceId": "VIETCOMBANK",
+      "displayName": "Vietcombank",
+      "packageName": "com.VCB",
+      "verified": false,
+      "fixtureFile": "vietcombank.json"
+    },
+    {
+      "sourceId": "TECHCOMBANK",
+      "displayName": "Techcombank",
+      "packageName": "vn.com.techcombank.bb.app",
+      "verified": false,
+      "fixtureFile": "techcombank.json"
+    },
+    {
+      "sourceId": "MB_BANK",
+      "displayName": "MB Bank",
+      "packageName": "com.mbmobile",
+      "verified": false,
+      "fixtureFile": "mbbank.json"
+    },
+    {
+      "sourceId": "BIDV",
+      "displayName": "BIDV",
+      "packageName": "com.vnpay.bidv",
+      "verified": false,
+      "fixtureFile": "bidv.json"
+    },
+    {
+      "sourceId": "MOMO",
+      "displayName": "MoMo",
+      "packageName": "com.mservice.momotransfer",
+      "verified": false,
+      "fixtureFile": "momo.json"
+    }
+  ],
+  "unsupportedExamples": [
+    {
+      "packageName": "vn.com.vng.zalopay",
+      "title": "ZaloPay",
+      "text": "Bạn đã thanh toán 45.000đ tại Cơm Tấm Sài Gòn",
+      "reason": "OUT_OF_MVP_ALLOWLIST"
+    },
+    {
+      "packageName": "com.example.unknown",
+      "title": "Thông báo",
+      "text": "Trừ 50.000 VND thanh toán",
+      "reason": "UNVERIFIED_SOURCE"
+    }
+  ]
+}

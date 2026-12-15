@@ -1,0 +1,105 @@
+{
+  "sourceId": "VIETCOMBANK",
+  "packageName": "com.VCB",
+  "cases": [
+    {
+      "caseId": "vcb_expense_coffee",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.VCB|1001|null|10001",
+      "postedAtEpochMs": 1765684800000,
+      "title": "VCB Digibank",
+      "text": "SD TK 1029384756 -45,000 VND luc 14-12-2026 11:00:00. SD 2,500,000 VND. Ref MBVCB.889123456. Highlands Coffee Nguyen Trai",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 45000,
+        "occurredAtIso": "2026-12-14T11:00:00+07:00",
+        "descriptionContains": "Highlands Coffee",
+        "forbiddenSubstrings": ["1029384756", "2,500,000", "889123456"],
+        "merchantKey": "highlands_coffee"
+      }
+    },
+    {
+      "caseId": "vcb_income_allowance",
+      "kind": "INCOME",
+      "notificationKey": "0|com.VCB|1002|null|10001",
+      "postedAtEpochMs": 1765688400000,
+      "title": "VCB Digibank",
+      "text": "SD TK 1029384756 +200,000 VND luc 14-12-2026 12:00:00. SD 2,700,000 VND. Ref VCB.99112233. Gia dinh gui tien an trua",
+      "expected": {
+        "accepted": true,
+        "direction": "INCOME",
+        "amountVnd": 200000,
+        "occurredAtIso": "2026-12-14T12:00:00+07:00",
+        "descriptionContains": "Gia dinh gui tien an trua",
+        "forbiddenSubstrings": ["1029384756", "2,700,000", "99112233"]
+      }
+    },
+    {
+      "caseId": "vcb_expense_delayed_prev_month",
+      "kind": "EXPENSE_DELAYED",
+      "notificationKey": "0|com.VCB|1003|null|10001",
+      "postedAtEpochMs": 1764522060000,
+      "title": "VCB Digibank",
+      "text": "SD TK 1029384756 -90,000 VND luc 30-11-2026 23:59:00. SD 1,200,000 VND. Ref VCB.77665544. Pho Bo Ha Noi",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 90000,
+        "occurredAtIso": "2026-11-30T23:59:00+07:00",
+        "descriptionContains": "Pho Bo Ha Noi"
+      }
+    },
+    {
+      "caseId": "vcb_expense_no_timestamp",
+      "kind": "EXPENSE_FALLBACK_TIME",
+      "notificationKey": "0|com.VCB|1004|null|10001",
+      "postedAtEpochMs": 1765692000000,
+      "title": "VCB Digibank",
+      "text": "TK 1029384756 -35.000 VND. Noi dung: Banh Mi Huynh Hoa. SD 1.165.000 VND",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 35000,
+        "usesPostedAt": true,
+        "descriptionContains": "Banh Mi Huynh Hoa"
+      }
+    },
+    {
+      "caseId": "vcb_ignore_balance_only",
+      "kind": "BALANCE_ONLY",
+      "notificationKey": "0|com.VCB|1005|null|10001",
+      "postedAtEpochMs": 1765692100000,
+      "title": "VCB Digibank",
+      "text": "So du kha dung TK 1029384756 hien tai la 2,500,000 VND",
+      "expected": { "accepted": false }
+    },
+    {
+      "caseId": "vcb_ignore_otp",
+      "kind": "OTP",
+      "notificationKey": "0|com.VCB|1006|null|10001",
+      "postedAtEpochMs": 1765692200000,
+      "title": "VCB Smart OTP",
+      "text": "Ma xac thuc OTP cua quy khach la 482910 cho giao dich 45,000 VND. Khong chia se ma nay.",
+      "expected": { "accepted": false }
+    },
+    {
+      "caseId": "vcb_ignore_promo",
+      "kind": "PROMO",
+      "notificationKey": "0|com.VCB|1007|null|10001",
+      "postedAtEpochMs": 1765692300000,
+      "title": "VCB Digibank",
+      "text": "Uu dai hoan tien den 100,000 VND khi thanh toan QR thang 12!",
+      "expected": { "accepted": false }
+    },
+    {
+      "caseId": "vcb_ignore_ambiguous",
+      "kind": "AMBIGUOUS",
+      "notificationKey": "0|com.VCB|1008|null|10001",
+      "postedAtEpochMs": 1765692400000,
+      "title": "VCB Digibank",
+      "text": "Thong bao bien dong tai khoan 45,000 VND va 50,000 VND",
+      "expected": { "accepted": false }
+    }
+  ]
+}
