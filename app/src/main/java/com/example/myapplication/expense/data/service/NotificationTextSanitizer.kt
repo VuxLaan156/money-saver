@@ -5,7 +5,7 @@ import java.text.Normalizer
 object NotificationTextSanitizer {
 
     private val balanceClauseRegex = Regex(
-        """(?iu)(?:s[oố]\s*d[uư](?:\s+(?:kh[aả]\s*d[uụ]ng|t[aà]i\s*kho[aả]n(?:\s+thanh\s+to[aá]n)?|v[ií]|hi[eệ]n\s*t[aạ]i|cu[oố]i(?:\s+k[yỳ])?|c[oò]n\s*l[aạ]i|m[oớ]i|sau\s+(?:gd|giao\s+d[iị]ch)|tk)(?:\s+[a-z0-9*]{4,24})?)?(?:\s+l[aà])?|(?<![\p{L}\p{N}])sd(?:\s+(?:kh[aả]\s*d[uụ]ng|hi[eệ]n\s*t[aạ]i|cu[oố]i|c[oò]n\s*l[aạ]i))?)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
+        """(?iu)(?:s[oố]\s*d[uư](?:\s+(?:kh[aả]\s*d[uụ]ng|t[aà]i\s*kho[aả]n(?:\s+thanh\s+to[aá]n)?|v[ií]|hi[eệ]n\s*t[aạ]i|cu[oố]i(?:\s+k[yỳ])?|c[oò]n\s*l[aạ]i|m[oớ]i|sau\s+(?:gd|giao\s+d[iị]ch)|tk)(?:\s+[a-z0-9*]{4,24})?)?(?:\s+l[aà])?|(?<![\p{L}\p{N}])(?:sdc|sdkd|sdht|sdcl|sd)(?:\s+(?:kh[aả]\s*d[uụ]ng|hi[eệ]n\s*t[aạ]i|cu[oố]i|c[oò]n\s*l[aạ]i))?)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
     )
     private val feeClauseRegex = Regex(
         """(?iu)(?<![\p{L}\p{N}])ph[ií](?:\s+(?:gd|giao\s+d[iị]ch|chuy[eể]n\s+ti[eề]n))?\s*[:.]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",

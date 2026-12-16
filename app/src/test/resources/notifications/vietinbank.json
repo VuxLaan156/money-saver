@@ -117,6 +117,22 @@
       }
     },
     {
+      "caseId": "vtb_real_push_sdc_expense_pho",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.vietinbank.ipay|6011|null|10006",
+      "postedAtEpochMs": 1765905060000,
+      "title": "Tin biến động số dư",
+      "text": "VietinBank:17/12/2026 00:11\nTK:107800000001\nGD:-12,000 VND\nSDC:37,104 VND\nND:106C61217RYY7M2C\n6351ICBVC2EZH4UI NGUYEN VAN B\nChuyen tien an pho;\ntai iPay",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 12000,
+        "occurredAtIso": "2026-12-17T00:11:00+07:00",
+        "descriptionContains": "Chuyen tien an pho",
+        "forbiddenSubstrings": ["107800000001", "37,104", "106C61217RYY7M2C", "6351ICBVC2EZH4UI", "iPay"]
+      }
+    },
+    {
       "caseId": "vtb_ignore_balance_only",
       "kind": "BALANCE_ONLY",
       "notificationKey": "0|com.vietinbank.ipay|6005|null|10006",

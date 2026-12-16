@@ -48,7 +48,7 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
     )
 
     private val balanceSegmentRegex = Regex(
-        """(?iu)(?:s[oố]\s*d[uư](?:\s+(?:kh[aả]\s*d[uụ]ng|t[aà]i\s*kho[aả]n(?:\s+thanh\s+to[aá]n)?|v[ií]|hi[eệ]n\s*t[aạ]i|cu[oố]i(?:\s+k[yỳ])?|c[oò]n\s*l[aạ]i|m[oớ]i|sau\s+(?:gd|giao\s+d[iị]ch)|tk)(?:\s+[a-z0-9*]{4,24})?)?(?:\s+l[aà])?|(?<![\p{L}\p{N}])sd(?:\s+(?:kh[aả]\s*d[uụ]ng|hi[eệ]n\s*t[aạ]i|cu[oố]i|c[oò]n\s*l[aạ]i))?)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
+        """(?iu)(?:s[oố]\s*d[uư](?:\s+(?:kh[aả]\s*d[uụ]ng|t[aà]i\s*kho[aả]n(?:\s+thanh\s+to[aá]n)?|v[ií]|hi[eệ]n\s*t[aạ]i|cu[oố]i(?:\s+k[yỳ])?|c[oò]n\s*l[aạ]i|m[oớ]i|sau\s+(?:gd|giao\s+d[iị]ch)|tk)(?:\s+[a-z0-9*]{4,24})?)?(?:\s+l[aà])?|(?<![\p{L}\p{N}])(?:sdc|sdkd|sdht|sdcl|sd)(?:\s+(?:kh[aả]\s*d[uụ]ng|hi[eệ]n\s*t[aạ]i|cu[oố]i|c[oò]n\s*l[aạ]i))?)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
     )
 
     private val feeSegmentRegex = Regex(
@@ -90,19 +90,15 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
         val bodyCandidate = stripNonTransactionAmounts(envelope.text)
         val bodySigned = signedAmountRegex.findAll(bodyCandidate).toList()
 
-        val (scanText, signedMatches) = if (bodySigned.isNotEmpty()) {
-            bodyCandidate to bodySigned
+        val signedMatches = if (bodySigned.isNotEmpty()) {
+            bodySigned
         } else {
             val combinedCandidate = stripNonTransactionAmounts("${envelope.title}\n${envelope.text}")
-            combinedCandidate to signedAmountRegex.findAll(combinedCandidate).toList()
+            signedAmountRegex.findAll(combinedCandidate).toList()
         }
 
         // Require exactly one unambiguous signed transaction amount.
         if (signedMatches.size != 1) return null
-
-        // If there are other stray unsigned currency amounts outside balance/fee clauses, treat as ambiguous.
-        val allAmountMatches = unsignedAmountRegex.findAll(scanText).toList()
-        if (allAmountMatches.size > 1) return null
 
         val match = signedMatches.single()
         val direction = when (match.groupValues[1]) {
@@ -268,7 +264,7 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
 
     private fun extractBankDescription(rawText: String, amountToken: String): String {
         val explicitContentRegex = Regex(
-            """(?iu)(?<![\p{L}\p{N}])(?:noi\s*dung|nội\s*dung|nd)\s*[:.]\s*(.+?)(?=\s*\||\r?\n\s*(?:th[oờ]i\s*gian|t[aà]i\s*kho[aả]n|giao\s*d[iị]ch|s[oố]\s*d[uư]|sd\b|ph[ií]\b)|$)""",
+            """(?iu)(?<![\p{L}\p{N}])(?:noi\s*dung|nội\s*dung|nd)\s*[:.]\s*(.+?)(?=\s*\||\r?\n\s*(?:th[oờ]i\s*gian|t[aà]i\s*kho[aả]n|giao\s*d[iị]ch|s[oố]\s*d[uư]|sdc\b|sdkd\b|sdht\b|sdcl\b|sd\b|ph[ií]\b)|$)""",
             RegexOption.DOT_MATCHES_ALL,
         )
         explicitContentRegex.find(rawText)?.let { match ->
