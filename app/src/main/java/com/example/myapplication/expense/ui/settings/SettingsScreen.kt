@@ -93,20 +93,32 @@ fun SettingsScreen(
 
         // Section 1: Tự động hóa
         SettingsSectionGroup(title = "Tự động hóa") {
+            val listenerSubtitle = when {
+                !uiState.notificationPermissionGranted ->
+                    "Chưa cấp quyền — vẫn nhập thủ công bình thường"
+                !uiState.notificationListenerConnected ->
+                    "Đã cấp quyền nhưng dịch vụ chưa kết nối — hãy tắt rồi bật lại quyền hoặc tắt tối ưu pin"
+                uiState.lastListenerDiagnostic != null -> {
+                    val diag = uiState.lastListenerDiagnostic!!
+                    "Dịch vụ đang lắng nghe · Gần nhất: ${diag.sourceDisplayName} (${diag.outcome.labelVi})"
+                }
+                else ->
+                    "Đã cấp quyền · Dịch vụ đang lắng nghe từ nguồn hỗ trợ"
+            }
             SettingsActionRow(
                 title = "Quyền đọc thông báo",
-                subtitle = if (uiState.notificationPermissionGranted) {
-                    "Đã cấp quyền đọc từ nguồn hỗ trợ"
-                } else {
-                    "Chưa cấp quyền — vẫn nhập thủ công bình thường"
+                subtitle = listenerSubtitle,
+                statusText = when {
+                    !uiState.notificationPermissionGranted -> "Chưa cấp"
+                    uiState.notificationListenerConnected -> "Đang chạy"
+                    else -> "Cần bật lại"
                 },
-                statusText = if (uiState.notificationPermissionGranted) "Đã cấp" else "Chưa cấp",
-                statusContainerColor = if (uiState.notificationPermissionGranted) {
+                statusContainerColor = if (uiState.notificationPermissionGranted && uiState.notificationListenerConnected) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
                     MoneySaverTheme.colors.warningContainer
                 },
-                statusTextColor = if (uiState.notificationPermissionGranted) {
+                statusTextColor = if (uiState.notificationPermissionGranted && uiState.notificationListenerConnected) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MoneySaverTheme.colors.warning

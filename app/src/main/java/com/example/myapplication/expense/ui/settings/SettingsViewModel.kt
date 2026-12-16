@@ -8,6 +8,8 @@ import com.example.myapplication.expense.data.local.ExpenseSettingsStore
 import com.example.myapplication.expense.data.local.UiPreferencesStore
 import com.example.myapplication.expense.data.service.BudgetAlertNotifier
 import com.example.myapplication.expense.data.service.DailyReportScheduler
+import com.example.myapplication.expense.data.service.ListenerDiagnostic
+import com.example.myapplication.expense.data.service.NotificationListenerRuntimeState
 import com.example.myapplication.expense.data.service.NotificationPermissionChecker
 import com.example.myapplication.expense.domain.model.AiSettings
 import com.example.myapplication.expense.domain.model.LedgerType
@@ -23,6 +25,8 @@ import javax.inject.Inject
 
 data class SettingsUiState(
     val notificationPermissionGranted: Boolean = false,
+    val notificationListenerConnected: Boolean = false,
+    val lastListenerDiagnostic: ListenerDiagnostic? = null,
     val canPostBudgetAlerts: Boolean = true,
     val aiSettings: AiSettings = AiSettings(),
     val activeLedger: LedgerType = LedgerType.LIVE,
@@ -49,7 +53,11 @@ class SettingsViewModel @Inject constructor(
     )
 
     val uiState: StateFlow<SettingsUiState> = combine(
-        permissionGranted,
+        combine(
+            permissionGranted,
+            NotificationListenerRuntimeState.connected,
+            NotificationListenerRuntimeState.lastDiagnostic,
+        ) { granted, connected, diagnostic -> Triple(granted, connected, diagnostic) },
         postAlertsGranted,
         settingsStore.aiSettings,
         settingsStore.activeLedger,
@@ -58,9 +66,11 @@ class SettingsViewModel @Inject constructor(
             uiPreferencesStore.hideAmounts,
             uiPreferencesStore.dailyReportEnabled,
         ) { theme, hide, dailyReport -> Triple(theme, hide, dailyReport) },
-    ) { listenerGranted, postGranted, ai, ledger, (theme, hide, dailyReport) ->
+    ) { (listenerGranted, listenerConnected, diagnostic), postGranted, ai, ledger, (theme, hide, dailyReport) ->
         SettingsUiState(
             notificationPermissionGranted = listenerGranted,
+            notificationListenerConnected = listenerConnected,
+            lastListenerDiagnostic = diagnostic,
             canPostBudgetAlerts = postGranted,
             aiSettings = ai,
             activeLedger = ledger,
@@ -74,6 +84,8 @@ class SettingsViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = SettingsUiState(
             notificationPermissionGranted = permissionGranted.value,
+            notificationListenerConnected = NotificationListenerRuntimeState.connected.value,
+            lastListenerDiagnostic = NotificationListenerRuntimeState.lastDiagnostic.value,
             canPostBudgetAlerts = postAlertsGranted.value,
             aiSettings = settingsStore.currentAiSettings(),
             activeLedger = settingsStore.currentLedger(),

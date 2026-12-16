@@ -5,14 +5,20 @@ import java.text.Normalizer
 object NotificationTextSanitizer {
 
     private val balanceClauseRegex = Regex(
-        """(?i)(?:so\s*du(?:\s*(?:kha\s*dung|tai\s*khoan(?:\s*thanh\s*toan)?|vi|hien\s*tai|cuoi|tk))?|số\s*dư(?:\s*(?:khả\s*dụng|tài\s*khoản(?:\s*thanh\s*toán)?|ví|hiện\s*tại|cuối|tk))?|sd)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
+        """(?iu)(?:s[oố]\s*d[uư](?:\s+(?:kh[aả]\s*d[uụ]ng|t[aà]i\s*kho[aả]n(?:\s+thanh\s+to[aá]n)?|v[ií]|hi[eệ]n\s*t[aạ]i|cu[oố]i(?:\s+k[yỳ])?|c[oò]n\s*l[aạ]i|m[oớ]i|sau\s+(?:gd|giao\s+d[iị]ch)|tk)(?:\s+[a-z0-9*]{4,24})?)?(?:\s+l[aà])?|(?<![\p{L}\p{N}])sd(?:\s+(?:kh[aả]\s*d[uụ]ng|hi[eệ]n\s*t[aạ]i|cu[oố]i|c[oò]n\s*l[aạ]i))?)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
+    )
+    private val feeClauseRegex = Regex(
+        """(?iu)(?<![\p{L}\p{N}])ph[ií](?:\s+(?:gd|giao\s+d[iị]ch|chuy[eể]n\s+ti[eề]n))?\s*[:.]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
     )
     private val accountClauseRegex = Regex(
-        """(?i)(?:sd\s*tk|tk|tai\s*khoan(?:\s*thanh\s*toan)?|tài\s*khoản(?:\s*thanh\s*toán)?)\s*[:.]?\s*[a-z0-9*]{4,24}\b""",
+        """(?iu)(?:sd\s*tk|tk|t[aà]i\s*kho[aả]n(?:\s*thanh\s*to[aá]n)?)\s*[:.]?\s*[a-z0-9*]{4,24}\b""",
     )
     private val referenceClauseRegex = Regex(
-        """(?i)(?:ref|ma\s*gd|mã\s*gd|ma\s*giao\s*dich|mã\s*giao\s*dịch)\s*[:.]?\s*[a-z0-9._-]{4,32}""",
+        """(?iu)(?:ref|m[aã]\s*gd|m[aã]\s*giao\s*d[iị]ch)\s*[:.]?\s*[a-z0-9._-]{4,32}""",
     )
+    private val ctPrefixRegex = Regex("""(?i)\bct\s+(?:di|den)\s*[:.]?\s*""")
+    private val mixedAlnumRefRegex = Regex("""(?i)\b(?=[a-z0-9]*[a-z])(?=[a-z0-9]*\d)[a-z0-9]{10,32}\b""")
+    private val trailingIpayRegex = Regex("""(?iu)\s*;\s*t[aạ]i\s+ipay\b""")
     private val ftRefRegex = Regex("""(?i)\b(?:mbvcb|vcb|ft|gd)[.\-_]?[a-z0-9]{6,20}\b""")
     private val phoneRegex = Regex("""(?<!\d)(?:\+84|0)\d{9,10}(?!\d)""")
     private val longNumberRegex = Regex("""(?<!\d)\d{8,}(?!\d)""")
@@ -64,9 +70,13 @@ object NotificationTextSanitizer {
     fun sanitizeDescription(raw: String): String {
         var cleaned = raw
             .replace(balanceClauseRegex, " ")
+            .replace(feeClauseRegex, " ")
             .replace(accountClauseRegex, " ")
             .replace(referenceClauseRegex, " ")
+            .replace(ctPrefixRegex, " ")
             .replace(ftRefRegex, " ")
+            .replace(mixedAlnumRefRegex, " ")
+            .replace(trailingIpayRegex, " ")
             .replace(phoneRegex, " ")
             .replace(longNumberRegex, " ")
             .replace("|", " ")

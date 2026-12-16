@@ -186,6 +186,42 @@ class BankNotificationListenerHandlerTest {
     }
 
     @Test
+    fun realMultilineVietinBankExpenseAutoClassifiesFoodByKeywordRule() = runTest {
+        val repo = FakeRepo()
+        val pipeline = NotificationIngestionPipeline(
+            parser = DefaultBankNotificationParser(),
+            localCategoryResolver = ClassifyExpenseLocallyUseCase(repo),
+            repository = repo,
+            postIngestionHook = NoOpPostIngestionHook(),
+        )
+        val permission = FakePermissionChecker(enabled = true)
+        val handler = BankNotificationListenerHandler(permission, pipeline)
+
+        val result = handler.handleNotification(
+            packageName = SupportedSources.VIETINBANK.packageName,
+            notificationKey = "0|com.vietinbank.ipay|102",
+            postedAtEpochMs = 1_765_902_000_000L,
+            readPayload = {
+                "Biến động số dư" to (
+                    "Thời gian: 16/12/2026 23:20\n" +
+                        "Tài khoản: 107800000001\n" +
+                        "Giao dịch: -64,000 VND\n" +
+                        "Số dư hiện tại: 104 VND\n" +
+                        "Nội dung: 106C61216ZAD7X8U 6350ICBVC2EZ9W1U\n" +
+                        "NGUYEN VAN B Chuyen tien an pho; tai iPay"
+                    )
+            },
+        )
+        assertTrue(result is IngestionResult.Inserted)
+        val tx = (result as IngestionResult.Inserted).transaction
+        assertEquals(SupportedSources.VIETINBANK.sourceId, tx.sourceId)
+        assertEquals(64_000L, tx.amountVnd)
+        assertEquals(ExpenseCategory.FOOD_DINING, tx.category)
+        assertEquals(CategorySource.KEYWORD, tx.categorySource)
+        assertEquals("NGUYEN VAN B Chuyen tien an pho", tx.description)
+    }
+
+    @Test
     fun scenarioA2GrantAndRevokeControlsVerifiedSourceIngestion() = runTest {
         val repo = FakeRepo()
         val pipeline = NotificationIngestionPipeline(

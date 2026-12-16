@@ -69,6 +69,54 @@
       }
     },
     {
+      "caseId": "vtb_real_multiline_expense_pho",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.vietinbank.ipay|6008|null|10006",
+      "postedAtEpochMs": 1765902000000,
+      "title": "Biến động số dư",
+      "text": "Thời gian: 16/12/2026 23:20\nTài khoản: 107800000001\nGiao dịch: -64,000 VND\nSố dư hiện tại: 104 VND\nNội dung: 106C61216ZAD7X8U 6350ICBVC2EZ9W1U\nNGUYEN VAN B Chuyen tien an pho; tai iPay",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 64000,
+        "occurredAtIso": "2026-12-16T23:20:00+07:00",
+        "descriptionContains": "Chuyen tien an pho",
+        "forbiddenSubstrings": ["107800000001", "106C61216ZAD7X8U", "6350ICBVC2EZ9W1U", "iPay", "104"]
+      }
+    },
+    {
+      "caseId": "vtb_real_multiline_income_momo",
+      "kind": "INCOME",
+      "notificationKey": "0|com.vietinbank.ipay|6009|null|10006",
+      "postedAtEpochMs": 1765901640000,
+      "title": "Biến động số dư",
+      "text": "Thời gian: 16/12/2026 23:14\nTài khoản: 107800000001\nGiao dịch: +64,000 VND\nSố dư hiện tại: 64,104 VND\nNội dung: 162385201032-0900000001-NGUYEN VAN A\nchuyen tien qua MoMo",
+      "expected": {
+        "accepted": true,
+        "direction": "INCOME",
+        "amountVnd": 64000,
+        "occurredAtIso": "2026-12-16T23:14:00+07:00",
+        "descriptionContains": "chuyen tien qua MoMo",
+        "forbiddenSubstrings": ["107800000001", "162385201032", "0900000001", "64,104"]
+      }
+    },
+    {
+      "caseId": "vtb_real_expense_ct_di_remaining_balance",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.vietinbank.ipay|6010|null|10006",
+      "postedAtEpochMs": 1764061620000,
+      "title": "Biến động số dư",
+      "text": "Thời gian: 25/11/2026 16:07\nTài khoản: 107800000001\nGiao dịch: -2,000 VND\nSố dư còn lại: 104 VND\nPhí: 0 VND\nNội dung: CT DI:106K26B163KJBZHT NGUYEN VAN B\nchuyen tien; tai iPay",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 2000,
+        "occurredAtIso": "2026-11-25T16:07:00+07:00",
+        "descriptionContains": "NGUYEN VAN B chuyen tien",
+        "forbiddenSubstrings": ["107800000001", "106K26B163KJBZHT", "CT DI", "iPay", "104"]
+      }
+    },
+    {
       "caseId": "vtb_ignore_balance_only",
       "kind": "BALANCE_ONLY",
       "notificationKey": "0|com.vietinbank.ipay|6005|null|10006",

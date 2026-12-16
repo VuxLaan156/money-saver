@@ -38,17 +38,21 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
     )
 
     private val signedAmountRegex = Regex(
-        """([+-])\s*(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
+        """([+-])\s*(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]00)?\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE,
     )
 
     private val unsignedAmountRegex = Regex(
-        """(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:vnd|vnđ|đ)(?![\p{L}\p{N}])""",
+        """(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]00)?\s*(?:vnd|vnđ|đ)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE,
     )
 
     private val balanceSegmentRegex = Regex(
-        """(?i)(?:so\s*du(?:\s*(?:kha\s*dung|tai\s*khoan(?:\s*thanh\s*toan)?|vi|hien\s*tai|cuoi|tk))?|số\s*dư(?:\s*(?:khả\s*dụng|tài\s*khoản(?:\s*thanh\s*toán)?|ví|hiện\s*tại|cuối|tk))?|sd)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
+        """(?iu)(?:s[oố]\s*d[uư](?:\s+(?:kh[aả]\s*d[uụ]ng|t[aà]i\s*kho[aả]n(?:\s+thanh\s+to[aá]n)?|v[ií]|hi[eệ]n\s*t[aạ]i|cu[oố]i(?:\s+k[yỳ])?|c[oò]n\s*l[aạ]i|m[oớ]i|sau\s+(?:gd|giao\s+d[iị]ch)|tk)(?:\s+[a-z0-9*]{4,24})?)?(?:\s+l[aà])?|(?<![\p{L}\p{N}])sd(?:\s+(?:kh[aả]\s*d[uụ]ng|hi[eệ]n\s*t[aạ]i|cu[oố]i|c[oò]n\s*l[aạ]i))?)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
+    )
+
+    private val feeSegmentRegex = Regex(
+        """(?iu)(?<![\p{L}\p{N}])ph[ií](?:\s+(?:gd|giao\s+d[iị]ch|chuy[eể]n\s+ti[eề]n))?\s*[:.]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
     )
 
     override fun parse(envelope: NotificationEnvelope): ParsedNotification? {
@@ -76,18 +80,28 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
         return false
     }
 
+    private fun stripNonTransactionAmounts(text: String): String =
+        text.replace(balanceSegmentRegex, " ").replace(feeSegmentRegex, " ")
+
     private fun parseSignedBankNotification(
         source: SupportedSource,
         envelope: NotificationEnvelope,
     ): ParsedNotification? {
-        val textWithoutBalances = envelope.text.replace(balanceSegmentRegex, " ")
-        val signedMatches = signedAmountRegex.findAll(textWithoutBalances).toList()
+        val bodyCandidate = stripNonTransactionAmounts(envelope.text)
+        val bodySigned = signedAmountRegex.findAll(bodyCandidate).toList()
+
+        val (scanText, signedMatches) = if (bodySigned.isNotEmpty()) {
+            bodyCandidate to bodySigned
+        } else {
+            val combinedCandidate = stripNonTransactionAmounts("${envelope.title}\n${envelope.text}")
+            combinedCandidate to signedAmountRegex.findAll(combinedCandidate).toList()
+        }
 
         // Require exactly one unambiguous signed transaction amount.
         if (signedMatches.size != 1) return null
 
-        // If there are other stray unsigned currency amounts outside balance clauses, treat as ambiguous.
-        val allAmountMatches = unsignedAmountRegex.findAll(textWithoutBalances).toList()
+        // If there are other stray unsigned currency amounts outside balance/fee clauses, treat as ambiguous.
+        val allAmountMatches = unsignedAmountRegex.findAll(scanText).toList()
         if (allAmountMatches.size > 1) return null
 
         val match = signedMatches.single()
@@ -198,10 +212,17 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
     ): ParsedNotification? {
         parseSignedBankNotification(source, envelope)?.let { return it }
 
-        val textWithoutBalances = envelope.text.replace(balanceSegmentRegex, " ")
-        val combinedNorm = NotificationTextSanitizer.normalizeAscii("${envelope.title} $textWithoutBalances")
-        val isDebit = combinedNorm.contains("ghi no")
-        val isCredit = combinedNorm.contains("ghi co")
+        val textWithoutBalances = stripNonTransactionAmounts("${envelope.title}\n${envelope.text}")
+        val combinedNorm = NotificationTextSanitizer.normalizeAscii(textWithoutBalances)
+        val isDebit = combinedNorm.contains("ghi no") ||
+            combinedNorm.contains("chuyen tien thanh cong") ||
+            combinedNorm.contains("thanh toan") ||
+            combinedNorm.contains("rut tien") ||
+            combinedNorm.contains("giam")
+        val isCredit = combinedNorm.contains("ghi co") ||
+            combinedNorm.contains("nhan duoc") ||
+            combinedNorm.contains("nhan tien") ||
+            combinedNorm.contains("tang")
         if (isDebit == isCredit) return null
 
         val direction = if (isDebit) TransactionDirection.EXPENSE else TransactionDirection.INCOME
@@ -211,7 +232,7 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
         val amountMatch = amountMatches.single()
         val amountVnd = parseVndInteger(amountMatch.groupValues[1]) ?: return null
         val occurredAt = NotificationTimestampParser.extractOccurredAtEpochMs(
-            text = envelope.text,
+            text = "${envelope.title}\n${envelope.text}",
             fallbackReceivedAtMs = envelope.postedAtEpochMs,
         )
 
@@ -247,7 +268,8 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
 
     private fun extractBankDescription(rawText: String, amountToken: String): String {
         val explicitContentRegex = Regex(
-            """(?i)(?<![\p{L}\p{N}])(?:noi\s*dung|nội\s*dung|nd)\s*[:.]\s*([^|\r\n]+)""",
+            """(?iu)(?<![\p{L}\p{N}])(?:noi\s*dung|nội\s*dung|nd)\s*[:.]\s*(.+?)(?=\s*\||\r?\n\s*(?:th[oờ]i\s*gian|t[aà]i\s*kho[aả]n|giao\s*d[iị]ch|s[oố]\s*d[uư]|sd\b|ph[ií]\b)|$)""",
+            RegexOption.DOT_MATCHES_ALL,
         )
         explicitContentRegex.find(rawText)?.let { match ->
             return NotificationTimestampParser.stripTimestampTokens(match.groupValues[1])
