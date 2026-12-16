@@ -64,7 +64,7 @@ class AndroidDailyReportNotifier @Inject constructor(
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_wallet)
             .setContentTitle(report.notificationTitle)
             .setContentText(report.notificationSummary)
             .setStyle(NotificationCompat.BigTextStyle().bigText(fullText))

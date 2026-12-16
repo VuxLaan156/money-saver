@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@android:color/white" />
-    <foreground android:drawable="@drawable/vivu_launcher_foreground" />
+    <background android:drawable="@color/money_saver_background" />
+    <foreground android:drawable="@drawable/money_saver_foreground" />
+    <monochrome android:drawable="@drawable/money_saver_monochrome" />
 </adaptive-icon>
