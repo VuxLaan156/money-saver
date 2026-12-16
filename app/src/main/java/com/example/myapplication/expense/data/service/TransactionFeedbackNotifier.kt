@@ -72,7 +72,7 @@ class AndroidTransactionFeedbackNotifier @Inject constructor(
         )
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_wallet)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(contentPendingIntent)
             .setAutoCancel(true)
@@ -150,7 +150,7 @@ class AndroidTransactionFeedbackNotifier @Inject constructor(
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_wallet)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -170,7 +170,7 @@ class AndroidTransactionFeedbackNotifier @Inject constructor(
 
         val notifId = ("bank_sim|${System.nanoTime()}").hashCode()
         val notification = NotificationCompat.Builder(context, BANK_SIM_CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_wallet)
             .setContentTitle(bankName)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
