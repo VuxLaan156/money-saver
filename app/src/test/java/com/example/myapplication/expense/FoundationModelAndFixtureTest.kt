@@ -66,14 +66,16 @@ class FoundationModelAndFixtureTest {
     }
 
     @Test
-    fun allFiveMvpSourcesHaveFixtureResources() {
-        assertEquals(5, SupportedSources.all.size)
+    fun allSupportedSourcesAreVerifiedAndHaveFixtureResources() {
+        assertEquals(6, SupportedSources.all.size)
+        org.junit.Assert.assertTrue(SupportedSources.all.all { it.verified })
         val fixtureFiles = listOf(
             "notifications/sources_matrix.json",
             "notifications/vietcombank.json",
             "notifications/techcombank.json",
             "notifications/mbbank.json",
             "notifications/bidv.json",
+            "notifications/vietinbank.json",
             "notifications/momo.json",
         )
         for (path in fixtureFiles) {

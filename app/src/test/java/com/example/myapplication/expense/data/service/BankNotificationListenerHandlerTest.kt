@@ -112,25 +112,27 @@ class BankNotificationListenerHandlerTest {
             postIngestionHook = NoOpPostIngestionHook(),
         )
         val permission = FakePermissionChecker(enabled = false)
-        // Production default: SupportedSources.findVerifiedByPackage (all 5 unverified until device verification).
+        // Production default: SupportedSources.findVerifiedByPackage.
         val handler = BankNotificationListenerHandler(permission, pipeline)
 
         var payloadReads = 0
-        val deniedResult = handler.handleNotification(
-            packageName = SupportedSources.VIETCOMBANK.packageName,
-            notificationKey = "0|com.VCB|1",
-            postedAtEpochMs = 1_765_684_800_000L,
-            readPayload = {
-                payloadReads++
-                "VCB" to "SD TK 12345678 -45,000 VND. Highlands Coffee"
-            },
-        )
-        assertEquals(IngestionResult.Ignored, deniedResult)
+        for (source in listOf(SupportedSources.VIETCOMBANK, SupportedSources.VIETINBANK)) {
+            val deniedResult = handler.handleNotification(
+                packageName = source.packageName,
+                notificationKey = "0|${source.packageName}|1",
+                postedAtEpochMs = 1_765_684_800_000L,
+                readPayload = {
+                    payloadReads++
+                    source.displayName to "SD TK 12345678 -45,000 VND. Highlands Coffee"
+                },
+            )
+            assertEquals(IngestionResult.Ignored, deniedResult)
+        }
         assertEquals(0, payloadReads)
 
-        // Even with permission enabled, unverified sources & unknown apps must NOT have payload read.
+        // Even with permission enabled, unknown/unlisted apps must NOT have payload read.
         permission.enabled = true
-        for (pkg in SupportedSources.all.map { it.packageName } + "vn.com.vng.zalopay") {
+        for (pkg in listOf("vn.com.vng.zalopay", "com.example.unknown")) {
             val res = handler.handleNotification(
                 packageName = pkg,
                 notificationKey = "0|$pkg|2",
@@ -144,6 +146,43 @@ class BankNotificationListenerHandlerTest {
         }
         assertEquals(0, payloadReads)
         assertEquals(0, repo.observeTransactions(LedgerType.LIVE).first().size)
+    }
+
+    @Test
+    fun productionDefaultIngestsVerifiedVietinBankAndDeduplicatesReplay() = runTest {
+        val repo = FakeRepo()
+        val pipeline = NotificationIngestionPipeline(
+            parser = DefaultBankNotificationParser(),
+            localCategoryResolver = ClassifyExpenseLocallyUseCase(repo),
+            repository = repo,
+            postIngestionHook = NoOpPostIngestionHook(),
+        )
+        val permission = FakePermissionChecker(enabled = true)
+        val handler = BankNotificationListenerHandler(permission, pipeline)
+
+        val first = handler.handleNotification(
+            packageName = SupportedSources.VIETINBANK.packageName,
+            notificationKey = "0|com.vietinbank.ipay|101",
+            postedAtEpochMs = 1_765_686_600_000L,
+            readPayload = {
+                "VietinBank iPay" to "Thời gian: 14/12/2026 11:30:00|Tài khoản: 108870123456|Giao dịch: -45,000 VND|Số dư cuối: 2,500,000 VND|Nội dung: Highlands Coffee Nguyen Trai"
+            },
+        )
+        assertTrue(first is IngestionResult.Inserted)
+        val insertedTx = (first as IngestionResult.Inserted).transaction
+        assertEquals(SupportedSources.VIETINBANK.sourceId, insertedTx.sourceId)
+        assertEquals(LedgerType.LIVE, insertedTx.ledger)
+
+        val replay = handler.handleNotification(
+            packageName = SupportedSources.VIETINBANK.packageName,
+            notificationKey = "0|com.vietinbank.ipay|101",
+            postedAtEpochMs = 1_765_686_600_000L,
+            readPayload = {
+                "VietinBank iPay" to "Thời gian: 14/12/2026 11:30:00|Tài khoản: 108870123456|Giao dịch: -45,000 VND|Số dư cuối: 2,500,000 VND|Nội dung: Highlands Coffee Nguyen Trai"
+            },
+        )
+        assertEquals(IngestionResult.Duplicate, replay)
+        assertEquals(1, repo.observeTransactions(LedgerType.LIVE).first().size)
     }
 
     @Test

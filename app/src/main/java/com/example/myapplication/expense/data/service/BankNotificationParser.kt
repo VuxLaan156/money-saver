@@ -48,7 +48,7 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
     )
 
     private val balanceSegmentRegex = Regex(
-        """(?i)(?:so\s*du(?:\s*(?:kha\s*dung|tai\s*khoan|vi|hien\s*tai))?|số\s*dư(?:\s*(?:khả\s*dụng|tài\s*khoản|ví|hiện\s*tại))?|sd)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
+        """(?i)(?:so\s*du(?:\s*(?:kha\s*dung|tai\s*khoan(?:\s*thanh\s*toan)?|vi|hien\s*tai|cuoi|tk))?|số\s*dư(?:\s*(?:khả\s*dụng|tài\s*khoản(?:\s*thanh\s*toán)?|ví|hiện\s*tại|cuối|tk))?|sd)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
     )
 
     override fun parse(envelope: NotificationEnvelope): ParsedNotification? {
@@ -64,6 +64,7 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
             SupportedSources.TECHCOMBANK.sourceId -> parseSignedBankNotification(source, envelope)
             SupportedSources.MB_BANK.sourceId -> parseSignedBankNotification(source, envelope)
             SupportedSources.BIDV.sourceId -> parseSignedBankNotification(source, envelope)
+            SupportedSources.VIETINBANK.sourceId -> parseVietinBankNotification(source, envelope)
             SupportedSources.MOMO.sourceId -> parseMomoNotification(source, envelope)
             else -> null
         }
@@ -191,9 +192,62 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
         )
     }
 
+    private fun parseVietinBankNotification(
+        source: SupportedSource,
+        envelope: NotificationEnvelope,
+    ): ParsedNotification? {
+        parseSignedBankNotification(source, envelope)?.let { return it }
+
+        val textWithoutBalances = envelope.text.replace(balanceSegmentRegex, " ")
+        val combinedNorm = NotificationTextSanitizer.normalizeAscii("${envelope.title} $textWithoutBalances")
+        val isDebit = combinedNorm.contains("ghi no")
+        val isCredit = combinedNorm.contains("ghi co")
+        if (isDebit == isCredit) return null
+
+        val direction = if (isDebit) TransactionDirection.EXPENSE else TransactionDirection.INCOME
+        val amountMatches = unsignedAmountRegex.findAll(textWithoutBalances).toList()
+        if (amountMatches.size != 1) return null
+
+        val amountMatch = amountMatches.single()
+        val amountVnd = parseVndInteger(amountMatch.groupValues[1]) ?: return null
+        val occurredAt = NotificationTimestampParser.extractOccurredAtEpochMs(
+            text = envelope.text,
+            fallbackReceivedAtMs = envelope.postedAtEpochMs,
+        )
+
+        val rawDescription = extractBankDescription(envelope.text, amountMatch.value)
+        val sanitizedDescription = NotificationTextSanitizer.sanitizeDescription(rawDescription)
+            .ifBlank { source.displayName }
+
+        val merchantKey = if (direction == TransactionDirection.EXPENSE) {
+            NotificationTextSanitizer.extractReliableMerchantKey(sanitizedDescription)
+        } else {
+            null
+        }
+
+        val fingerprint = computeFingerprint(
+            sourceId = source.sourceId,
+            notificationKey = envelope.notificationKey,
+            occurredAt = occurredAt,
+            direction = direction,
+            amountVnd = amountVnd,
+            sanitizedDescription = sanitizedDescription,
+        )
+
+        return ParsedNotification(
+            sourceId = source.sourceId,
+            direction = direction,
+            amountVnd = amountVnd,
+            occurredAt = occurredAt,
+            sanitizedDescription = sanitizedDescription,
+            merchantKey = merchantKey,
+            eventFingerprint = fingerprint,
+        )
+    }
+
     private fun extractBankDescription(rawText: String, amountToken: String): String {
         val explicitContentRegex = Regex(
-            """(?i)(?<![\p{L}\p{N}])(?:noi\s*dung|nội\s*dung|nd)\s*[:.]\s*([^|]+)""",
+            """(?i)(?<![\p{L}\p{N}])(?:noi\s*dung|nội\s*dung|nd)\s*[:.]\s*([^|\r\n]+)""",
         )
         explicitContentRegex.find(rawText)?.let { match ->
             return NotificationTimestampParser.stripTimestampTokens(match.groupValues[1])

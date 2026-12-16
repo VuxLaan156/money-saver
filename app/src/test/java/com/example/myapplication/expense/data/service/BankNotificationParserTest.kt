@@ -51,12 +51,13 @@ class BankNotificationParserTest {
     )
 
     @Test
-    fun allFiveSourceFixturesMatchExpectations() {
+    fun allSupportedSourceFixturesMatchExpectations() {
         val files = listOf(
             "notifications/vietcombank.json",
             "notifications/techcombank.json",
             "notifications/mbbank.json",
             "notifications/bidv.json",
+            "notifications/vietinbank.json",
             "notifications/momo.json",
         )
 

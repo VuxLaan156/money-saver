@@ -1,0 +1,99 @@
+{
+  "sourceId": "VIETINBANK",
+  "packageName": "com.vietinbank.ipay",
+  "cases": [
+    {
+      "caseId": "vtb_expense_coffee",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.vietinbank.ipay|6001|null|10006",
+      "postedAtEpochMs": 1765686600000,
+      "title": "VietinBank iPay",
+      "text": "Thời gian: 14/12/2026 11:30:00|Tài khoản: 108870123456|Giao dịch: -45,000 VND|Số dư cuối: 2,500,000 VND|Nội dung: Highlands Coffee Nguyen Trai",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 45000,
+        "occurredAtIso": "2026-12-14T11:30:00+07:00",
+        "descriptionContains": "Highlands Coffee",
+        "forbiddenSubstrings": ["108870123456", "2,500,000"],
+        "merchantKey": "highlands_coffee"
+      }
+    },
+    {
+      "caseId": "vtb_income_multiline",
+      "kind": "INCOME",
+      "notificationKey": "0|com.vietinbank.ipay|6002|null|10006",
+      "postedAtEpochMs": 1765689300000,
+      "title": "VietinBank iPay",
+      "text": "Tài khoản thanh toán: 108870123456\nGiao dịch: +500,000 VND\nNội dung: Gia dinh gui tien an trua\nSố dư cuối: 3,000,000 VND\nThời gian: 14/12/2026 12:15:00",
+      "expected": {
+        "accepted": true,
+        "direction": "INCOME",
+        "amountVnd": 500000,
+        "occurredAtIso": "2026-12-14T12:15:00+07:00",
+        "descriptionContains": "Gia dinh gui tien an trua",
+        "forbiddenSubstrings": ["108870123456", "3,000,000", "Thời gian"]
+      }
+    },
+    {
+      "caseId": "vtb_expense_ghi_no",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.vietinbank.ipay|6003|null|10006",
+      "postedAtEpochMs": 1765711200000,
+      "title": "VietinBank iPay",
+      "text": "[VietinBank] Tai khoan 108870123456 giao dich Ghi No 65,000 VND luc 14/12/2026 18:20. So du kha dung: 2,935,000 VND. ND: Com tam Sai Gon",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 65000,
+        "occurredAtIso": "2026-12-14T18:20:00+07:00",
+        "descriptionContains": "Com tam Sai Gon",
+        "forbiddenSubstrings": ["108870123456", "2,935,000"],
+        "merchantKey": "com_tam_sai_gon"
+      }
+    },
+    {
+      "caseId": "vtb_income_ghi_co",
+      "kind": "INCOME_FALLBACK_TIME",
+      "notificationKey": "0|com.vietinbank.ipay|6004|null|10006",
+      "postedAtEpochMs": 1765712000000,
+      "title": "VietinBank iPay",
+      "text": "[VietinBank] Tai khoan 108870123456 giao dich Ghi Co 120,000 VND. ND: Ban chia tien an nhom. So du: 3,055,000 VND",
+      "expected": {
+        "accepted": true,
+        "direction": "INCOME",
+        "amountVnd": 120000,
+        "usesPostedAt": true,
+        "descriptionContains": "Ban chia tien an nhom",
+        "forbiddenSubstrings": ["108870123456", "3,055,000"]
+      }
+    },
+    {
+      "caseId": "vtb_ignore_balance_only",
+      "kind": "BALANCE_ONLY",
+      "notificationKey": "0|com.vietinbank.ipay|6005|null|10006",
+      "postedAtEpochMs": 1765712100000,
+      "title": "VietinBank iPay",
+      "text": "Số dư cuối tài khoản 108870123456: 3,055,000 VND",
+      "expected": { "accepted": false }
+    },
+    {
+      "caseId": "vtb_ignore_otp",
+      "kind": "OTP",
+      "notificationKey": "0|com.vietinbank.ipay|6006|null|10006",
+      "postedAtEpochMs": 1765712200000,
+      "title": "VietinBank Soft OTP",
+      "text": "Ma xac thuc Soft OTP giao dich 45,000 VND la 839201. Khong chia se ma nay.",
+      "expected": { "accepted": false }
+    },
+    {
+      "caseId": "vtb_ignore_promo",
+      "kind": "PROMO",
+      "notificationKey": "0|com.vietinbank.ipay|6007|null|10006",
+      "postedAtEpochMs": 1765712300000,
+      "title": "VietinBank iPay",
+      "text": "Uu dai hoan tien den 100,000 VND khi thanh toan QR tren VietinBank iPay!",
+      "expected": { "accepted": false }
+    }
+  ]
+}

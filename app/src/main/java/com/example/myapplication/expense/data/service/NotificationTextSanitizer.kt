@@ -5,10 +5,10 @@ import java.text.Normalizer
 object NotificationTextSanitizer {
 
     private val balanceClauseRegex = Regex(
-        """(?i)(?:so\s*du(?:\s*(?:kha\s*dung|tai\s*khoan|vi|hien\s*tai))?|số\s*dư(?:\s*(?:khả\s*dụng|tài\s*khoản|ví|hiện\s*tại))?|sd)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
+        """(?i)(?:so\s*du(?:\s*(?:kha\s*dung|tai\s*khoan(?:\s*thanh\s*toan)?|vi|hien\s*tai|cuoi|tk))?|số\s*dư(?:\s*(?:khả\s*dụng|tài\s*khoản(?:\s*thanh\s*toán)?|ví|hiện\s*tại|cuối|tk))?|sd)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
     )
     private val accountClauseRegex = Regex(
-        """(?i)(?:sd\s*tk|tk|tai\s*khoan|tài\s*khoản)\s*[:.]?\s*[a-z0-9*]{4,24}\b""",
+        """(?i)(?:sd\s*tk|tk|tai\s*khoan(?:\s*thanh\s*toan)?|tài\s*khoản(?:\s*thanh\s*toán)?)\s*[:.]?\s*[a-z0-9*]{4,24}\b""",
     )
     private val referenceClauseRegex = Regex(
         """(?i)(?:ref|ma\s*gd|mã\s*gd|ma\s*giao\s*dich|mã\s*giao\s*dịch)\s*[:.]?\s*[a-z0-9._-]{4,32}""",
@@ -56,6 +56,8 @@ object NotificationTextSanitizer {
         "techcombank",
         "mb bank",
         "bidv",
+        "vietinbank",
+        "vietinbank ipay",
         "momo",
     )
 
