@@ -23,6 +23,10 @@ object NotificationTimestampParser {
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"),
         ),
         PatternSpec(
+            Regex("""\b(\d{2}/\d{2}/\d{4}\s*-\s*\d{2}:\d{2}:\d{2})\b"""),
+            DateTimeFormatter.ofPattern("dd/MM/yyyy - HH:mm:ss"),
+        ),
+        PatternSpec(
             Regex("""\b(\d{2}-\d{2}-\d{4}\s+\d{2}:\d{2})\b"""),
             DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm"),
         ),
@@ -31,8 +35,24 @@ object NotificationTimestampParser {
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"),
         ),
         PatternSpec(
+            Regex("""\b(\d{2}/\d{2}/\d{4}\s*-\s*\d{2}:\d{2})\b"""),
+            DateTimeFormatter.ofPattern("dd/MM/yyyy - HH:mm"),
+        ),
+        PatternSpec(
             Regex("""\b(\d{2}/\d{2}/\d{2}\s+\d{2}:\d{2})\b"""),
             DateTimeFormatter.ofPattern("dd/MM/yy HH:mm"),
+        ),
+        PatternSpec(
+            Regex("""\b(\d{2}:\d{2}:\d{2}\s+\d{2}/\d{2}/\d{4})\b"""),
+            DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy"),
+        ),
+        PatternSpec(
+            Regex("""\b(\d{2}:\d{2},?\s+\d{2}/\d{2}/\d{4})\b"""),
+            DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"),
+        ),
+        PatternSpec(
+            Regex("""\b(\d{2}:\d{2}\s*-\s*\d{2}/\d{2}/\d{4})\b"""),
+            DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy"),
         ),
     )
 
@@ -40,6 +60,10 @@ object NotificationTimestampParser {
         for (spec in specs) {
             val match = spec.regex.find(text) ?: continue
             val candidate = match.groupValues[1]
+                .replace(",", " ")
+                .replace(Regex("""(\d{2}/\d{2}/\d{4}|\d{2}:\d{2})\s*-\s*(\d{2}:\d{2}|\d{2}/\d{2}/\d{4})"""), "$1 - $2")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
             val parsed = runCatching {
                 LocalDateTime.parse(candidate, spec.formatter)
                     .atZone(VIETNAM_ZONE)
@@ -54,7 +78,7 @@ object NotificationTimestampParser {
     fun stripTimestampTokens(text: String): String {
         var result = text
         for (spec in specs) {
-            result = result.replace(Regex("""(?i)\bluc\s+""" + spec.regex.pattern), " ")
+            result = result.replace(Regex("""(?iu)\bl[uú]c\s+""" + spec.regex.pattern), " ")
             result = result.replace(spec.regex, " ")
         }
         return result

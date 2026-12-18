@@ -66,6 +66,39 @@
       }
     },
     {
+      "caseId": "vcb_real_digibank_no_vnd_ref_colon",
+      "kind": "INCOME",
+      "notificationKey": "0|com.VCB|1009|null|10001",
+      "postedAtEpochMs": 1765692500000,
+      "title": "VCB Digibank",
+      "text": "Số dư TK VCB 002100123456 +50,000 lúc 07-10-2024 15:16:25. Ref: 065896.071024.151624.NGUYEN VAN A chuyen tien cho em. FT24281893900554.",
+      "expected": {
+        "accepted": true,
+        "direction": "INCOME",
+        "amountVnd": 50000,
+        "occurredAtIso": "2024-10-07T15:16:25+07:00",
+        "descriptionContains": "NGUYEN VAN A chuyen tien cho em",
+        "forbiddenSubstrings": ["002100123456", "065896", "FT24281893900554"]
+      }
+    },
+    {
+      "caseId": "vcb_real_digibank_so_du_tk_expense",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.VCB|1010|null|10001",
+      "postedAtEpochMs": 1765692600000,
+      "title": "VCB Digibank",
+      "text": "Số dư TK VCB 002100123456 -86,584 VND lúc 03-11-2026 08:47:37. Ref: Ecom.EW26110338686632.Highlands Coffee.",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 86584,
+        "occurredAtIso": "2026-11-03T08:47:37+07:00",
+        "descriptionContains": "Highlands Coffee",
+        "forbiddenSubstrings": ["002100123456", "EW26110338686632"],
+        "merchantKey": "highlands_coffee"
+      }
+    },
+    {
       "caseId": "vcb_ignore_balance_only",
       "kind": "BALANCE_ONLY",
       "notificationKey": "0|com.VCB|1005|null|10001",

@@ -36,6 +36,38 @@
       }
     },
     {
+      "caseId": "mb_real_unsigned_giam_and_time_first",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.mbmobile|3005|null|10003",
+      "postedAtEpochMs": 1765690300000,
+      "title": "MB Bank",
+      "text": "TK 0987654321001 - Giảm 2.300.000đ lúc 14:35 25/10/2026, số dư 18.450.000đ. Nội dung: Nguyen Van A mua sach giao trinh",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 2300000,
+        "occurredAtIso": "2026-10-25T14:35:00+07:00",
+        "descriptionContains": "mua sach giao trinh",
+        "forbiddenSubstrings": ["0987654321001", "18.450.000"]
+      }
+    },
+    {
+      "caseId": "mb_real_signed_comma_time",
+      "kind": "INCOME",
+      "notificationKey": "0|com.mbmobile|3006|null|10003",
+      "postedAtEpochMs": 1765690400000,
+      "title": "MB Bank",
+      "text": "TK 0987654321001 - Biến động: +2,300,000đ lúc 14:35, 18/12/2026. Số dư: 18,450,000đ. ND: Chuyen tien mua hang",
+      "expected": {
+        "accepted": true,
+        "direction": "INCOME",
+        "amountVnd": 2300000,
+        "occurredAtIso": "2026-12-18T14:35:00+07:00",
+        "descriptionContains": "Chuyen tien mua hang",
+        "forbiddenSubstrings": ["0987654321001", "18,450,000"]
+      }
+    },
+    {
       "caseId": "mb_ignore_otp",
       "kind": "OTP",
       "notificationKey": "0|com.mbmobile|3003|null|10003",

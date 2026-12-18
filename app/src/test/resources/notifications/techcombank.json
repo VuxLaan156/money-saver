@@ -36,6 +36,22 @@
       }
     },
     {
+      "caseId": "tcb_real_mobile_income",
+      "kind": "INCOME",
+      "notificationKey": "0|vn.com.techcombank.bb.app|2006|null|10002",
+      "postedAtEpochMs": 1765689500000,
+      "title": "Techcombank Mobile",
+      "text": "Tài khoản thanh toán 19038475612011 vừa nhận +500,000 VND. Số dư hiện tại: 12,450,000 VND. Nội dung: NGUYEN VAN A chuyển tiền",
+      "expected": {
+        "accepted": true,
+        "direction": "INCOME",
+        "amountVnd": 500000,
+        "usesPostedAt": true,
+        "descriptionContains": "NGUYEN VAN A chuyển tiền",
+        "forbiddenSubstrings": ["19038475612011", "12,450,000"]
+      }
+    },
+    {
       "caseId": "tcb_ignore_balance",
       "kind": "BALANCE_ONLY",
       "notificationKey": "0|vn.com.techcombank.bb.app|2003|null|10002",

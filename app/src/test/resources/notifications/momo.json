@@ -53,6 +53,38 @@
       }
     },
     {
+      "caseId": "momo_real_transfer_with_fee",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.mservice.momotransfer|5007|null|10005",
+      "postedAtEpochMs": 1765691900000,
+      "title": "Chuyển tiền thành công",
+      "text": "Bạn vừa chuyển thành công 50,000đ cho NGUYEN VAN B. Phí: 0đ. Số dư ví: 270,000đ",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 50000,
+        "usesPostedAt": true,
+        "descriptionContains": "NGUYEN VAN B",
+        "forbiddenSubstrings": ["270,000"]
+      }
+    },
+    {
+      "caseId": "momo_real_da_nhan_income",
+      "kind": "INCOME",
+      "notificationKey": "0|com.mservice.momotransfer|5008|null|10005",
+      "postedAtEpochMs": 1765692000000,
+      "title": "Nhận tiền thành công",
+      "text": "Bạn đã nhận được 100,000đ từ NGUYEN VAN A. Lời nhắn: Tiền cà phê. Số dư ví: 370,000đ",
+      "expected": {
+        "accepted": true,
+        "direction": "INCOME",
+        "amountVnd": 100000,
+        "usesPostedAt": true,
+        "descriptionContains": "Tiền cà phê",
+        "forbiddenSubstrings": ["370,000"]
+      }
+    },
+    {
       "caseId": "momo_ignore_promo",
       "kind": "PROMO",
       "notificationKey": "0|com.mservice.momotransfer|5004|null|10005",

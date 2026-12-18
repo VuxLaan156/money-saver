@@ -42,13 +42,19 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
         RegexOption.IGNORE_CASE,
     )
 
+    private val signedAmountWithoutCurrencyRegex = Regex(
+        """(?<![\p{L}\p{N}])([+-])\s*(\d{1,3}(?:[.,]\d{3})+)(?:[.,]00)?(?![\p{L}\p{N}.,])""",
+    )
+
     private val unsignedAmountRegex = Regex(
         """(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]00)?\s*(?:vnd|vnđ|đ)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE,
     )
 
+    // Note: intentionally does NOT consume a leading [+-] sign so VCB headers like
+    // "Số dư TK VCB 002100xxxxxx -86,584 VND" preserve their signed transaction amount.
     private val balanceSegmentRegex = Regex(
-        """(?iu)(?:s[oố]\s*d[uư](?:\s+(?:kh[aả]\s*d[uụ]ng|t[aà]i\s*kho[aả]n(?:\s+thanh\s+to[aá]n)?|v[ií]|hi[eệ]n\s*t[aạ]i|cu[oố]i(?:\s+k[yỳ])?|c[oò]n\s*l[aạ]i|m[oớ]i|sau\s+(?:gd|giao\s+d[iị]ch)|tk)(?:\s+[a-z0-9*]{4,24})?)?(?:\s+l[aà])?|(?<![\p{L}\p{N}])(?:sdc|sdkd|sdht|sdcl|sd)(?:\s+(?:kh[aả]\s*d[uụ]ng|hi[eệ]n\s*t[aạ]i|cu[oố]i|c[oò]n\s*l[aạ]i))?)\s*[:.]?\s*[+-]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
+        """(?iu)(?:s[oố]\s*d[uư](?:\s+(?:kh[aả]\s*d[uụ]ng|t[aà]i\s*kho[aả]n(?:\s+thanh\s+to[aá]n)?|v[ií]|hi[eệ]n\s*t[aạ]i|cu[oố]i(?:\s+k[yỳ])?|c[oò]n\s*l[aạ]i|m[oớ]i|sau\s+(?:gd|giao\s+d[iị]ch)|tk)(?:\s+[a-z0-9*]{4,24})?)?(?:\s+l[aà])?|(?<![\p{L}\p{N}])(?:sdc|sdkd|sdht|sdcl|sd)(?:\s+(?:kh[aả]\s*d[uụ]ng|hi[eệ]n\s*t[aạ]i|cu[oố]i|c[oò]n\s*l[aạ]i))?)\s*[:.]?\s*\d[\d.,]*\s*(?:vnd|vnđ|đ|d)(?![\p{L}\p{N}])""",
     )
 
     private val feeSegmentRegex = Regex(
@@ -64,11 +70,12 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
         if (isNonTransactionNoise(normalizedFull)) return null
 
         return when (source.sourceId) {
-            SupportedSources.VIETCOMBANK.sourceId -> parseSignedBankNotification(source, envelope)
-            SupportedSources.TECHCOMBANK.sourceId -> parseSignedBankNotification(source, envelope)
-            SupportedSources.MB_BANK.sourceId -> parseSignedBankNotification(source, envelope)
-            SupportedSources.BIDV.sourceId -> parseSignedBankNotification(source, envelope)
-            SupportedSources.VIETINBANK.sourceId -> parseVietinBankNotification(source, envelope)
+            SupportedSources.VIETCOMBANK.sourceId,
+            SupportedSources.TECHCOMBANK.sourceId,
+            SupportedSources.MB_BANK.sourceId,
+            SupportedSources.BIDV.sourceId,
+            SupportedSources.VIETINBANK.sourceId,
+            -> parseBankNotification(source, envelope)
             SupportedSources.MOMO.sourceId -> parseMomoNotification(source, envelope)
             else -> null
         }
@@ -83,18 +90,24 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
     private fun stripNonTransactionAmounts(text: String): String =
         text.replace(balanceSegmentRegex, " ").replace(feeSegmentRegex, " ")
 
+    private fun findSignedMatches(text: String): List<MatchResult> {
+        val withCurrency = signedAmountRegex.findAll(text).toList()
+        if (withCurrency.isNotEmpty()) return withCurrency
+        return signedAmountWithoutCurrencyRegex.findAll(text).toList()
+    }
+
     private fun parseSignedBankNotification(
         source: SupportedSource,
         envelope: NotificationEnvelope,
     ): ParsedNotification? {
         val bodyCandidate = stripNonTransactionAmounts(envelope.text)
-        val bodySigned = signedAmountRegex.findAll(bodyCandidate).toList()
+        val bodySigned = findSignedMatches(bodyCandidate)
 
         val signedMatches = if (bodySigned.isNotEmpty()) {
             bodySigned
         } else {
             val combinedCandidate = stripNonTransactionAmounts("${envelope.title}\n${envelope.text}")
-            signedAmountRegex.findAll(combinedCandidate).toList()
+            findSignedMatches(combinedCandidate)
         }
 
         // Require exactly one unambiguous signed transaction amount.
@@ -146,33 +159,44 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
         source: SupportedSource,
         envelope: NotificationEnvelope,
     ): ParsedNotification? {
-        val textWithoutBalances = envelope.text.replace(balanceSegmentRegex, " ")
-        val normalizedBody = NotificationTextSanitizer.normalizeAscii(textWithoutBalances)
+        val bodyWithoutBalances = stripNonTransactionAmounts(envelope.text)
+        val normalizedBody = NotificationTextSanitizer.normalizeAscii(bodyWithoutBalances)
         val normalizedTitle = NotificationTextSanitizer.normalizeAscii(envelope.title)
         val combinedNorm = "$normalizedTitle $normalizedBody"
 
         val isExpense = combinedNorm.contains("thanh toan") ||
             combinedNorm.contains("chuyen tien thanh cong") ||
+            combinedNorm.contains("chuyen tien den") ||
             combinedNorm.contains("da chuyen") ||
-            combinedNorm.contains("vua thanh toan")
+            combinedNorm.contains("vua chuyen") ||
+            combinedNorm.contains("vua thanh toan") ||
+            combinedNorm.contains("da thanh toan") ||
+            combinedNorm.contains("rut tien") ||
+            combinedNorm.contains("tru tien")
         val isIncome = combinedNorm.contains("vua nhan") ||
-            combinedNorm.contains("nhan duoc tien") ||
-            combinedNorm.contains("nhan tien thanh cong")
+            combinedNorm.contains("da nhan") ||
+            combinedNorm.contains("nhan duoc") ||
+            combinedNorm.contains("nhan tien")
 
         if (isExpense == isIncome) return null
         val direction = if (isExpense) TransactionDirection.EXPENSE else TransactionDirection.INCOME
 
-        val amountMatches = unsignedAmountRegex.findAll(textWithoutBalances).toList()
+        val bodyAmounts = unsignedAmountRegex.findAll(bodyWithoutBalances).toList()
+        val amountMatches = if (bodyAmounts.isNotEmpty()) {
+            bodyAmounts
+        } else {
+            unsignedAmountRegex.findAll(stripNonTransactionAmounts("${envelope.title}\n${envelope.text}")).toList()
+        }
         if (amountMatches.size != 1) return null
 
         val amountMatch = amountMatches.single()
         val amountVnd = parseVndInteger(amountMatch.groupValues[1]) ?: return null
         val occurredAt = NotificationTimestampParser.extractOccurredAtEpochMs(
-            text = envelope.text,
+            text = "${envelope.title}\n${envelope.text}",
             fallbackReceivedAtMs = envelope.postedAtEpochMs,
         )
 
-        val rawDescription = extractMomoDescription(textWithoutBalances, direction)
+        val rawDescription = extractMomoDescription(bodyWithoutBalances, direction)
         val sanitizedDescription = NotificationTextSanitizer.sanitizeDescription(rawDescription)
             .ifBlank { source.displayName }
 
@@ -202,7 +226,7 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
         )
     }
 
-    private fun parseVietinBankNotification(
+    private fun parseBankNotification(
         source: SupportedSource,
         envelope: NotificationEnvelope,
     ): ParsedNotification? {
@@ -212,12 +236,17 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
         val combinedNorm = NotificationTextSanitizer.normalizeAscii(textWithoutBalances)
         val isDebit = combinedNorm.contains("ghi no") ||
             combinedNorm.contains("chuyen tien thanh cong") ||
+            combinedNorm.contains("vua chuyen") ||
+            combinedNorm.contains("da chuyen") ||
             combinedNorm.contains("thanh toan") ||
             combinedNorm.contains("rut tien") ||
+            combinedNorm.contains("tru tien") ||
             combinedNorm.contains("giam")
         val isCredit = combinedNorm.contains("ghi co") ||
             combinedNorm.contains("nhan duoc") ||
             combinedNorm.contains("nhan tien") ||
+            combinedNorm.contains("vua nhan") ||
+            combinedNorm.contains("da nhan") ||
             combinedNorm.contains("tang")
         if (isDebit == isCredit) return null
 
@@ -271,9 +300,9 @@ class DefaultBankNotificationParser @Inject constructor() : BankNotificationPars
             return NotificationTimestampParser.stripTimestampTokens(match.groupValues[1])
         }
 
-        // VCB style: after Ref <token>. <description>
+        // VCB style: after Ref[:] <trace token with digits>. <description>
         val afterRefRegex = Regex(
-            """(?i)ref\s+[a-z0-9._-]+\s*[.,]?\s*(.+)$""",
+            """(?i)ref\s*[:.]?\s*(?:[a-z0-9._-]*\d[a-z0-9._-]*\.)?\s*(.+)$""",
         )
         afterRefRegex.find(rawText)?.let { match ->
             return NotificationTimestampParser.stripTimestampTokens(match.groupValues[1])

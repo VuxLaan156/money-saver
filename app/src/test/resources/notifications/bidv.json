@@ -35,6 +35,39 @@
       }
     },
     {
+      "caseId": "bidv_real_hyphen_timestamp",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.vnpay.bidv|4005|null|10004",
+      "postedAtEpochMs": 1765691300000,
+      "title": "BIDV SmartBanking",
+      "text": "Tài khoản thanh toán BIDV 21510001234567 thay đổi -200,000 VND lúc 14/12/2026 - 11:36:00. Số dư khả dụng: 5,230,000 VND. Nội dung: THANH TOAN TIEN DIEN",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 200000,
+        "occurredAtIso": "2026-12-14T11:36:00+07:00",
+        "descriptionContains": "THANH TOAN TIEN DIEN",
+        "forbiddenSubstrings": ["21510001234567", "5,230,000"]
+      }
+    },
+    {
+      "caseId": "bidv_real_unsigned_ghi_no",
+      "kind": "EXPENSE",
+      "notificationKey": "0|com.vnpay.bidv|4006|null|10004",
+      "postedAtEpochMs": 1765691400000,
+      "title": "BIDV SmartBanking",
+      "text": "Tài khoản 21510001234567 phát sinh giao dịch Ghi nợ. Số tiền: 50,000 VND. Số dư cuối: 5,180,000 VND. Thời gian: 14/12/2026 15:20:00. Nội dung: Pho Bo Ha Noi",
+      "expected": {
+        "accepted": true,
+        "direction": "EXPENSE",
+        "amountVnd": 50000,
+        "occurredAtIso": "2026-12-14T15:20:00+07:00",
+        "descriptionContains": "Pho Bo Ha Noi",
+        "forbiddenSubstrings": ["21510001234567", "5,180,000"],
+        "merchantKey": "pho_bo_ha_noi"
+      }
+    },
+    {
       "caseId": "bidv_ignore_promo",
       "kind": "PROMO",
       "notificationKey": "0|com.vnpay.bidv|4003|null|10004",
