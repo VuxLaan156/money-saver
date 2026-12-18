@@ -29,14 +29,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -65,6 +73,7 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var sourcesExpanded by remember { mutableStateOf(false) }
+    var showGeminiKeyDialog by remember { mutableStateOf(false) }
 
     val requestPostNotif = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -130,9 +139,34 @@ fun SettingsScreen(
             SettingsDivider()
             SettingsSwitchRow(
                 title = "Phân loại AI",
-                subtitle = "Mặc định tắt. Chỉ gửi mô tả đã làm sạch cho khoản chi chưa phân loại; không gửi số tiền hay dữ liệu demo.",
+                subtitle = if (uiState.aiSettings.hasGeminiApiKey) {
+                    "Dùng Gemini API Key của bạn. Chỉ gửi mô tả đã làm sạch cho khoản chi chưa phân loại; không gửi số tiền hay dữ liệu demo."
+                } else {
+                    "Không có API key sẽ tự động dùng phân loại theo luật cục bộ (offline)."
+                },
                 checked = uiState.aiSettings.enabled,
                 onCheckedChange = viewModel::setAiEnabled,
+            )
+            SettingsDivider()
+            SettingsActionRow(
+                title = "Gemini API Key (tùy chọn)",
+                subtitle = if (uiState.aiSettings.hasGeminiApiKey) {
+                    "Đã lưu cục bộ trên máy — dùng cho phân loại và phân tích tài chính bằng AI"
+                } else {
+                    "Dán key miễn phí từ Google AI Studio để bật AI không cần server"
+                },
+                statusText = if (uiState.aiSettings.hasGeminiApiKey) "Đã lưu" else "Chưa nhập",
+                statusContainerColor = if (uiState.aiSettings.hasGeminiApiKey) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MoneySaverTheme.colors.subtleSurface
+                },
+                statusTextColor = if (uiState.aiSettings.hasGeminiApiKey) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                onClick = { showGeminiKeyDialog = true },
             )
             SettingsDivider()
             Row(
@@ -315,6 +349,88 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
     }
+
+    if (showGeminiKeyDialog) {
+        GeminiApiKeyDialog(
+            hasExistingKey = uiState.aiSettings.hasGeminiApiKey,
+            onDismiss = { showGeminiKeyDialog = false },
+            onSave = { newKey ->
+                viewModel.setGeminiApiKey(newKey)
+                showGeminiKeyDialog = false
+            },
+            onClear = {
+                viewModel.setGeminiApiKey(null)
+                showGeminiKeyDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun GeminiApiKeyDialog(
+    hasExistingKey: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    var keyInput by remember { mutableStateOf("") }
+    var showKey by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Gemini API Key") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Lấy key miễn phí tại aistudio.google.com. Key chỉ lưu cục bộ trên điện thoại này. Nếu không nhập, app vẫn phân loại & phân tích tài chính bằng luật cục bộ.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = keyInput,
+                    onValueChange = { keyInput = it },
+                    label = {
+                        Text(if (hasExistingKey) "Nhập key mới để thay thế" else "Dán Gemini API Key (AIza...)")
+                    },
+                    singleLine = true,
+                    visualTransformation = if (showKey) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    trailingIcon = {
+                        IconButton(onClick = { showKey = !showKey }) {
+                            Icon(
+                                imageVector = if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (showKey) "Ẩn key" else "Hiện key",
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(keyInput) },
+                enabled = keyInput.isNotBlank(),
+            ) {
+                Text("Lưu key")
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (hasExistingKey) {
+                    TextButton(onClick = onClear) {
+                        Text("Xóa key", color = MoneySaverTheme.colors.expense)
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Hủy")
+                }
+            }
+        },
+    )
 }
 
 @Composable

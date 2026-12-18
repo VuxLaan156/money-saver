@@ -23,4 +23,5 @@ data class ParsedNotification(
 data class AiSettings(
     val enabled: Boolean = false,
     val sessionVersion: Long = 0L,
+    val hasGeminiApiKey: Boolean = false,
 )

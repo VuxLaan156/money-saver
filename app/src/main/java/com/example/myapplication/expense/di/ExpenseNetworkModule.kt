@@ -2,6 +2,8 @@ package com.example.myapplication.expense.di
 
 import com.example.myapplication.BuildConfig
 import com.example.myapplication.expense.data.remote.ClassifyApiService
+import com.example.myapplication.expense.data.remote.GeminiDirectService
+import com.example.myapplication.expense.data.remote.OkHttpGeminiDirectService
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -48,4 +50,14 @@ object ExpenseNetworkModule {
             .build()
             .create(ClassifyApiService::class.java)
     }
+
+    @Provides
+    @Singleton
+    fun provideGeminiDirectService(
+        okHttpClient: OkHttpClient,
+        json: Json,
+    ): GeminiDirectService = OkHttpGeminiDirectService(
+        okHttpClient = okHttpClient,
+        json = json,
+    )
 }

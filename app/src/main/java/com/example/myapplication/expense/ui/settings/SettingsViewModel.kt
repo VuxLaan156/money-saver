@@ -107,6 +107,10 @@ class SettingsViewModel @Inject constructor(
         settingsStore.setAiEnabled(enabled)
     }
 
+    fun setGeminiApiKey(apiKey: String?) {
+        settingsStore.setGeminiApiKey(apiKey)
+    }
+
     fun setThemeMode(mode: AppThemeMode) {
         uiPreferencesStore.setThemeMode(mode)
     }

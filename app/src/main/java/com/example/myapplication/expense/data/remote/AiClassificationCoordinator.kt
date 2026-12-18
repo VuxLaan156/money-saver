@@ -37,7 +37,19 @@ class AiClassificationCoordinator @Inject constructor(
     private val settingsStore: ExpenseSettingsStore,
     private val repository: ExpenseRepository,
     private val apiService: ClassifyApiService,
+    private val geminiDirectService: GeminiDirectService,
 ) : PostIngestionHook {
+
+    constructor(
+        settingsStore: ExpenseSettingsStore,
+        repository: ExpenseRepository,
+        apiService: ClassifyApiService,
+    ) : this(
+        settingsStore = settingsStore,
+        repository = repository,
+        apiService = apiService,
+        geminiDirectService = NoOpGeminiDirectService,
+    )
 
     private data class ClassificationJob(
         val transactionId: String,
@@ -109,9 +121,18 @@ class AiClassificationCoordinator @Inject constructor(
 
         _pendingTransactionIds.update { it + job.transactionId }
         return try {
-            val response = withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
+            val apiKey = settingsStore.currentGeminiApiKey()?.takeIf { it.isNotBlank() }
+            val resolvedCategory = withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
                 runCatching {
-                    apiService.classify(ClassifyRequestDto(description = job.sanitizedDescription))
+                    if (apiKey != null) {
+                        geminiDirectService.classifyExpense(
+                            apiKey = apiKey,
+                            sanitizedDescription = job.sanitizedDescription,
+                        )
+                    } else {
+                        val response = apiService.classify(ClassifyRequestDto(description = job.sanitizedDescription))
+                        ExpenseCategory.fromApiName(response.category)
+                    }
                 }.getOrNull()
             } ?: return false
 
@@ -121,7 +142,6 @@ class AiClassificationCoordinator @Inject constructor(
                 return false
             }
 
-            val resolvedCategory = ExpenseCategory.fromApiName(response.category) ?: return false
             if (!resolvedCategory.isDefinedExpense) return false
 
             repository.applyAiClassificationIfUnchanged(

@@ -32,15 +32,28 @@ import org.junit.Test
 
 class AiClassificationCoordinatorTest {
 
-    private class FakeSettingsStore(enabled: Boolean = false) : ExpenseSettingsStore {
-        private val ai = MutableStateFlow(AiSettings(enabled = enabled, sessionVersion = 0L))
+    private class FakeSettingsStore(
+        enabled: Boolean = false,
+        private var apiKey: String? = null,
+    ) : ExpenseSettingsStore {
+        private val ai = MutableStateFlow(
+            AiSettings(enabled = enabled, sessionVersion = 0L, hasGeminiApiKey = !apiKey.isNullOrBlank()),
+        )
         private val ledger = MutableStateFlow(LedgerType.LIVE)
 
         override val aiSettings: Flow<AiSettings> = ai.asStateFlow()
         override val activeLedger: Flow<LedgerType> = ledger.asStateFlow()
         override fun currentAiSettings(): AiSettings = ai.value
         override fun setAiEnabled(enabled: Boolean): AiSettings {
-            val next = AiSettings(enabled = enabled, sessionVersion = ai.value.sessionVersion + 1L)
+            val next = ai.value.copy(enabled = enabled, sessionVersion = ai.value.sessionVersion + 1L)
+            ai.value = next
+            return next
+        }
+        override fun currentGeminiApiKey(): String? = apiKey
+        override fun setGeminiApiKey(apiKey: String?): AiSettings {
+            this.apiKey = apiKey?.trim()?.takeIf { it.isNotEmpty() }
+            val hasKey = this.apiKey != null
+            val next = AiSettings(enabled = hasKey, sessionVersion = ai.value.sessionVersion + 1L, hasGeminiApiKey = hasKey)
             ai.value = next
             return next
         }
@@ -262,5 +275,42 @@ class AiClassificationCoordinatorTest {
         assertTrue(AiClassificationCoordinator(settings, repoValid, apiValid).classifySingleNow(tx))
         assertEquals(ExpenseCategory.STUDY, repoValid.stored?.category)
         assertEquals(CategorySource.AI, repoValid.stored?.categorySource)
+    }
+
+    @Test
+    fun usesDirectGeminiServiceWhenByokApiKeyConfiguredWithoutCallingBackend() = runTest {
+        var backendCalls = 0
+        var directCalls = 0
+        val backendApi = object : ClassifyApiService {
+            override suspend fun classify(request: ClassifyRequestDto): ClassifyResponseDto {
+                backendCalls++
+                return ClassifyResponseDto("OTHER")
+            }
+        }
+        val directGemini = object : GeminiDirectService {
+            override suspend fun classifyExpense(apiKey: String, sanitizedDescription: String): ExpenseCategory {
+                directCalls++
+                assertEquals("AIzaUserKey", apiKey)
+                return ExpenseCategory.STUDY
+            }
+
+            override suspend fun generateFinancialInsights(
+                apiKey: String,
+                report: com.example.myapplication.expense.domain.usecase.DailyFinancialReport,
+                categoryTotalsVnd: Map<ExpenseCategory, Long>,
+                budgetLimitsVnd: Map<ExpenseCategory, Long>,
+            ): GeminiFinancialInsights? = null
+        }
+
+        val tx = sampleUncategorizedTx()
+        val repo = FakeRepo(tx)
+        val settings = FakeSettingsStore(enabled = true, apiKey = "AIzaUserKey")
+        val coordinator = AiClassificationCoordinator(settings, repo, backendApi, directGemini)
+
+        assertTrue(coordinator.classifySingleNow(tx))
+        assertEquals(1, directCalls)
+        assertEquals(0, backendCalls)
+        assertEquals(ExpenseCategory.STUDY, repo.stored?.category)
+        assertEquals(CategorySource.AI, repo.stored?.categorySource)
     }
 }

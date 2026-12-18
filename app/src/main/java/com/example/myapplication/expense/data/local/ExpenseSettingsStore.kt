@@ -14,6 +14,8 @@ interface ExpenseSettingsStore {
 
     fun currentAiSettings(): AiSettings
     fun setAiEnabled(enabled: Boolean): AiSettings
+    fun currentGeminiApiKey(): String? = null
+    fun setGeminiApiKey(apiKey: String?): AiSettings = currentAiSettings()
 
     fun currentLedger(): LedgerType
     fun setActiveLedger(ledger: LedgerType)
@@ -38,7 +40,7 @@ class SharedPrefsExpenseSettingsStore(
     override fun setAiEnabled(enabled: Boolean): AiSettings {
         val current = aiState.value
         if (current.enabled == enabled) return current
-        val next = AiSettings(
+        val next = current.copy(
             enabled = enabled,
             sessionVersion = current.sessionVersion + 1L,
         )
@@ -46,6 +48,33 @@ class SharedPrefsExpenseSettingsStore(
             .putBoolean(KEY_AI_ENABLED, next.enabled)
             .putLong(KEY_AI_SESSION_VERSION, next.sessionVersion)
             .apply()
+        aiState.value = next
+        return next
+    }
+
+    override fun currentGeminiApiKey(): String? =
+        prefs.getString(KEY_GEMINI_API_KEY, null)?.trim()?.takeIf { it.isNotEmpty() }
+
+    @Synchronized
+    override fun setGeminiApiKey(apiKey: String?): AiSettings {
+        val cleaned = apiKey?.trim().orEmpty()
+        val hasKey = cleaned.isNotEmpty()
+        val current = aiState.value
+        val nextEnabled = if (hasKey) true else false
+        val next = AiSettings(
+            enabled = nextEnabled,
+            sessionVersion = current.sessionVersion + 1L,
+            hasGeminiApiKey = hasKey,
+        )
+        prefs.edit().apply {
+            if (hasKey) {
+                putString(KEY_GEMINI_API_KEY, cleaned)
+            } else {
+                remove(KEY_GEMINI_API_KEY)
+            }
+            putBoolean(KEY_AI_ENABLED, next.enabled)
+            putLong(KEY_AI_SESSION_VERSION, next.sessionVersion)
+        }.apply()
         aiState.value = next
         return next
     }
@@ -62,6 +91,7 @@ class SharedPrefsExpenseSettingsStore(
     private fun readAiSettings(): AiSettings = AiSettings(
         enabled = prefs.getBoolean(KEY_AI_ENABLED, false),
         sessionVersion = prefs.getLong(KEY_AI_SESSION_VERSION, 0L),
+        hasGeminiApiKey = !prefs.getString(KEY_GEMINI_API_KEY, null).isNullOrBlank(),
     )
 
     private fun readLedger(): LedgerType {
@@ -74,6 +104,7 @@ class SharedPrefsExpenseSettingsStore(
         const val PREFS_NAME = "expense_settings"
         private const val KEY_AI_ENABLED = "ai_classification_enabled"
         private const val KEY_AI_SESSION_VERSION = "ai_session_version"
+        private const val KEY_GEMINI_API_KEY = "gemini_api_key"
         private const val KEY_ACTIVE_LEDGER = "active_ledger"
     }
 }
